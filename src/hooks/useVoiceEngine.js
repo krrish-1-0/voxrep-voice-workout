@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { audioEngine } from "../utils/audioEngine";
 
-const REP_DEBOUNCE_MS = 800;
-const CMD_DEBOUNCE_MS = 1200;
+const REP_DEBOUNCE_MS = 450;
+const CMD_DEBOUNCE_MS = 1100;
 
 const NUMBER_WORDS = new Set([
-  "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+  "zero", "one", "won", "two", "to", "too", "three", "four", "for", "five", "six", "seven", "eight", "nine", "ten",
   "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
   "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety", "hundred",
+  "ek", "do", "teen", "char", "paanch", "chhe", "saat", "aath", "nau", "das",
 ]);
 
-const REP_TRIGGER_WORDS = new Set(["count", "one", "won", "rep", "up", "next", "done"]);
+const REP_TRIGGER_WORDS = new Set(["count", "rep", "up", "next", "done", "plus", "go", "ok", "okay", "haan"]);
 
 export function useVoiceEngine({
+  lang = "en-US",
   workoutStatus,
   exerciseMode,
   onRep,
@@ -26,11 +28,12 @@ export function useVoiceEngine({
   const [isListening, setIsListening] = useState(false);
   const [micBlocked, setMicBlocked] = useState(false);
   const [micAlert, setMicAlert] = useState(null);
+  const [echoShieldActive, setEchoShieldActive] = useState(false);
   const [transcriptState, setTranscriptState] = useState({
-    heard: 'Say "Start", "Count", or "One"',
+    heard: "Mic off — tap Mic or use controls below",
     action: null,
   });
-  const [micBars, setMicBars] = useState(() => new Array(16).fill(0.15));
+  const [micBars, setMicBars] = useState(() => new Array(16).fill(0.12));
   const [micVolume, setMicVolume] = useState(0);
 
   const recognitionRef = useRef(null);
@@ -40,13 +43,14 @@ export function useVoiceEngine({
   const restartTimerRef = useRef(null);
   const lastRepTriggerRef = useRef(0);
   const lastCmdTriggerRef = useRef(0);
+  const lastInterimSigRef = useRef("");
+  const currentLangRef = useRef(lang);
 
   // Visualizer refs
   const streamRef = useRef(null);
   const analyserRef = useRef(null);
   const rafRef = useRef(null);
 
-  // Always keep latest callbacks/state in ref to avoid stale SpeechRecognition closures
   const latestRef = useRef({
     workoutStatus,
     exerciseMode,
@@ -70,6 +74,14 @@ export function useVoiceEngine({
     onFinishAndSave,
   };
 
+  // Monitor echo shield state so UI honestly reflects when TTS is muting mic
+  useEffect(() => {
+    const id = setInterval(() => {
+      setEchoShieldActive(audioEngine.isSpeaking());
+    }, 150);
+    return () => clearInterval(id);
+  }, []);
+
   const stopVisualizer = useCallback(() => {
     if (rafRef.current) {
       cancelAnimationFrame(rafRef.current);
@@ -81,7 +93,7 @@ export function useVoiceEngine({
     }
     analyserRef.current = null;
     setMicVolume(0);
-    setMicBars(new Array(16).fill(0.15));
+    setMicBars(new Array(16).fill(0.12));
   }, []);
 
   const startVisualizer = useCallback(async () => {
@@ -106,31 +118,43 @@ export function useVoiceEngine({
         analyserRef.current.getByteFrequencyData(dataArray);
         let sum = 0;
         for (let i = 0; i < dataArray.length; i++) sum += dataArray[i];
-        const norm = Math.min(1, sum / dataArray.length / 90);
+        const norm = Math.min(1, sum / dataArray.length / 85);
         setMicVolume(norm);
 
         const bars = new Array(16);
         for (let i = 0; i < 16; i++) {
           const bin = dataArray[(i * 2) % dataArray.length] || 0;
-          bars[i] = Math.max(0.15, Math.min(1, bin / 220));
+          bars[i] = Math.max(0.12, Math.min(1, bin / 210));
         }
         setMicBars(bars);
         rafRef.current = requestAnimationFrame(loop);
       };
       rafRef.current = requestAnimationFrame(loop);
     } catch {
-      // Visualizer is optional; SpeechRecognition handles permission alerts
+      // Visualizer optional; SpeechRecognition handles permission alerts
     }
   }, []);
 
-  const processTranscript = useCallback((rawText) => {
+  const processTranscript = useCallback((rawText, isFinal) => {
     const text = rawText.toLowerCase().trim();
     if (!text) return;
 
+    // Echo shield: ignore our own TTS voice coming out of the speaker
+    if (audioEngine.isSpeaking()) {
+      return;
+    }
+
+    // Deduplicate identical interim phrase repeats
+    const sig = `${isFinal ? "F" : "I"}:${text}`;
+    if (!isFinal && sig === lastInterimSigRef.current) return;
+    lastInterimSigRef.current = sig;
+
     const now = Date.now();
     const normalized = text.replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
-    const words = normalized.split(" ");
+    const words = normalized.split(" ").filter(Boolean);
     const tail = words.slice(-4).join(" ");
+    const lastWord = words[words.length - 1] || "";
+
     const {
       workoutStatus: status,
       exerciseMode: mode,
@@ -146,23 +170,23 @@ export function useVoiceEngine({
     let actionLabel = null;
 
     if (now - lastCmdTriggerRef.current >= CMD_DEBOUNCE_MS) {
-      if (/\b(next set|rest)\b/.test(tail)) {
+      if (/\b(next set|rest now|take rest|rest)\b/.test(tail)) {
         lastCmdTriggerRef.current = now;
         actionLabel = "Rest / Next Set";
         restCb();
-      } else if (/\b(add time|plus ten|plus 10)\b/.test(tail)) {
+      } else if (/\b(add time|plus ten|plus 10|add 10)\b/.test(tail)) {
         lastCmdTriggerRef.current = now;
         actionLabel = "+10s Added";
         addTimeCb(10);
-      } else if (/\b(stop|finish|save)\b/.test(tail)) {
+      } else if (/\b(stop workout|finish|save workout|save)\b/.test(tail)) {
         lastCmdTriggerRef.current = now;
         actionLabel = "Finish & Save";
         finishCb();
-      } else if (/\b(pause|hold|wait)\b/.test(tail)) {
+      } else if (/\b(pause|hold|wait|stop)\b/.test(tail)) {
         lastCmdTriggerRef.current = now;
         actionLabel = "Paused";
         pauseCb();
-      } else if (/\b(start|go|resume)\b/.test(tail)) {
+      } else if (/\b(start|resume|begin)\b/.test(tail)) {
         lastCmdTriggerRef.current = now;
         actionLabel = "Started / Resumed";
         startCb();
@@ -174,16 +198,18 @@ export function useVoiceEngine({
     }
 
     if (!actionLabel && (status === "active" || status === "ready") && mode === "reps") {
-      if (now - lastRepTriggerRef.current >= REP_DEBOUNCE_MS) {
-        const hasPlusOne = /\bplus one\b/.test(tail);
-        const hasTriggerWord = words
-          .slice(-3)
-          .some((w) => REP_TRIGGER_WORDS.has(w) || NUMBER_WORDS.has(w) || /^\d+$/.test(w));
-        if (hasPlusOne || hasTriggerWord) {
-          lastRepTriggerRef.current = now;
-          actionLabel = "+1 Rep";
-          repCb();
-        }
+      // Only trigger rep on final chunk OR explicit single clear trigger word
+      const triggerHit =
+        /\bplus one\b/.test(tail) ||
+        REP_TRIGGER_WORDS.has(lastWord) ||
+        NUMBER_WORDS.has(lastWord) ||
+        /^\d+$/.test(lastWord);
+
+      if (triggerHit && now - lastRepTriggerRef.current >= REP_DEBOUNCE_MS) {
+        lastRepTriggerRef.current = now;
+        lastInterimSigRef.current = "";
+        actionLabel = "+1 Rep";
+        repCb();
       }
     }
 
@@ -191,21 +217,32 @@ export function useVoiceEngine({
   }, []);
 
   const ensureRecognition = useCallback(() => {
-    if (recognitionRef.current) return recognitionRef.current;
+    if (recognitionRef.current && currentLangRef.current === lang) return recognitionRef.current;
+
+    // Recreate recognizer cleanly if language changed
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {}
+      recognitionRef.current = null;
+    }
+
+    currentLangRef.current = lang;
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) {
       setMicAlert({
         title: "Speech Recognition Unsupported",
         message:
-          "Your browser does not support the Web Speech API. Use Chrome, Edge, or Safari for hands-free voice counting, or use the large tap controls below.",
+          "This browser does not support Web Speech API. Use Chrome, Edge, or Safari for voice counting — OR turn on the built-in Auto-Pacer or tap buttons!",
       });
+      setTranscriptState({ heard: "Voice unsupported — use Auto-Pacer or Tap", action: null });
       return null;
     }
 
     const rec = new SpeechRec();
     rec.continuous = true;
     rec.interimResults = true;
-    rec.lang = "en-US";
+    rec.lang = lang;
 
     rec.onstart = () => {
       isListeningRef.current = true;
@@ -213,18 +250,26 @@ export function useVoiceEngine({
       setIsListening(true);
       setMicBlocked(false);
       setMicAlert(null);
+      setTranscriptState((prev) =>
+        prev.heard.startsWith("Mic off") ? { heard: "Listening for voice...", action: null } : prev
+      );
+      startVisualizer();
     };
 
     rec.onresult = (event) => {
       let interim = "";
       let finalChunk = "";
       for (let i = event.resultIndex; i < event.results.length; i++) {
-        const t = event.results[i][0].transcript;
-        if (event.results[i].isFinal) finalChunk += t + " ";
+        const res = event.results[i];
+        const t = res[0]?.transcript || "";
+        if (res.isFinal) finalChunk += t + " ";
         else interim += t + " ";
       }
-      const combined = (finalChunk || interim).trim();
-      if (combined) processTranscript(combined);
+      if (finalChunk.trim()) {
+        processTranscript(finalChunk.trim(), true);
+      } else if (interim.trim()) {
+        processTranscript(interim.trim(), false);
+      }
     };
 
     rec.onerror = (event) => {
@@ -234,21 +279,23 @@ export function useVoiceEngine({
         isListeningRef.current = false;
         setMicBlocked(true);
         setIsListening(false);
+        stopVisualizer();
+        setTranscriptState({ heard: "Microphone permission blocked", action: null });
         setMicAlert({
           title: "Microphone Access Blocked",
           message:
-            "Click the lock/mic icon in your browser address bar, set Microphone to Allow, then click Retry Mic. You can still use the tap controls.",
+            "Allow Microphone in your browser site settings and tap Retry Mic. Meanwhile, Auto-Pacer and Tap Controls work 100% offline.",
         });
       } else if (event.error === "audio-capture") {
         setMicAlert({
           title: "No Microphone Detected",
-          message: "No active microphone was found. Connect a mic or use the large tap controls below.",
+          message: "No microphone was found on this device. Use Auto-Pacer or Tap Controls below.",
         });
       } else if (event.error === "network") {
         setMicAlert({
           title: "Speech Service Unavailable",
           message:
-            "Browser speech recognition could not connect (Brave disables Web Speech by default—use Chrome or Edge for voice counting, or use tap controls).",
+            "Browser speech recognition requires internet (and Chrome/Edge). Use Auto-Pacer or Tap Controls if offline.",
         });
       }
     };
@@ -266,42 +313,51 @@ export function useVoiceEngine({
               // Ignore InvalidStateError
             }
           }
-        }, 180);
+        }, 220);
+      } else {
+        stopVisualizer();
       }
     };
 
     recognitionRef.current = rec;
     return rec;
-  }, [processTranscript]);
+  }, [lang, processTranscript, startVisualizer, stopVisualizer]);
 
   const startListening = useCallback(() => {
     shouldListenRef.current = true;
     micBlockedRef.current = false;
     setMicBlocked(false);
     const rec = ensureRecognition();
-    if (!rec || isListeningRef.current) return;
+    if (!rec) return;
+    if (isListeningRef.current) return;
     try {
       rec.start();
-      startVisualizer();
     } catch {
-      // Ignore InvalidStateError
+      // Ignore InvalidStateError if already starting
     }
-  }, [ensureRecognition, startVisualizer]);
+  }, [ensureRecognition]);
 
   const stopListening = useCallback(() => {
     shouldListenRef.current = false;
     clearTimeout(restartTimerRef.current);
-    if (recognitionRef.current && isListeningRef.current) {
+    if (recognitionRef.current) {
       try {
         recognitionRef.current.stop();
-      } catch {
-        // Ignore
-      }
+      } catch {}
     }
     stopVisualizer();
     isListeningRef.current = false;
     setIsListening(false);
+    setTranscriptState({ heard: "Mic off — tap Mic or use Auto-Pacer / Tap", action: null });
   }, [stopVisualizer]);
+
+  // Restart smoothly if user switches language while listening
+  useEffect(() => {
+    if (shouldListenRef.current && isListeningRef.current && currentLangRef.current !== lang) {
+      stopListening();
+      setTimeout(() => startListening(), 150);
+    }
+  }, [lang, startListening, stopListening]);
 
   useEffect(() => {
     return () => {
@@ -311,9 +367,7 @@ export function useVoiceEngine({
       if (recognitionRef.current) {
         try {
           recognitionRef.current.stop();
-        } catch {
-          // Ignore
-        }
+        } catch {}
       }
     };
   }, [stopVisualizer]);
@@ -322,6 +376,7 @@ export function useVoiceEngine({
     isListening,
     micBlocked,
     micAlert,
+    echoShieldActive,
     dismissMicAlert: () => setMicAlert(null),
     transcriptState,
     setTranscriptState,

@@ -1,34 +1,35 @@
-import { Flame, Zap, Calendar, Trophy } from "lucide-react";
+import { Flame, Zap, Clock, Trophy } from "lucide-react";
 
 export function KpiStrip({ stats }) {
+  const totalMins = Math.floor((stats.lifetimeSec || 0) / 60);
   const cards = [
     {
-      label: "CURRENT STREAK",
+      label: "STREAK",
       value: stats.streak,
-      unit: "days",
+      unit: stats.streak === 1 ? "day" : "days",
       icon: Flame,
       color: "text-zinc-100",
       iconColor: "text-amberpulse",
     },
     {
-      label: "LIFETIME REPS",
-      value: stats.lifetimeReps.toLocaleString(),
+      label: "TOTAL REPS",
+      value: (stats.lifetimeReps || 0).toLocaleString(),
       unit: "",
       icon: Zap,
       color: "text-volt",
       iconColor: "text-volt",
     },
     {
-      label: "THIS WEEK",
-      value: stats.weekWorkouts,
-      unit: "sessions",
-      icon: Calendar,
+      label: "TIME TRAINED",
+      value: totalMins >= 60 ? `${Math.floor(totalMins / 60)}h ${totalMins % 60}m` : `${totalMins}`,
+      unit: totalMins >= 60 ? "" : "min",
+      icon: Clock,
       color: "text-cyanpulse",
       iconColor: "text-cyanpulse",
     },
     {
-      label: "PERSONAL RECORD",
-      value: stats.prReps,
+      label: "BEST SESSION",
+      value: (stats.prReps || 0).toLocaleString(),
       unit: "reps",
       icon: Trophy,
       color: "text-zinc-100",
@@ -41,7 +42,7 @@ export function KpiStrip({ stats }) {
       {cards.map((c) => {
         const Icon = c.icon;
         return (
-          <article key={c.label} className="glass-card rounded-2xl p-3.5 sm:p-4 flex flex-col gap-1.5">
+          <article key={c.label} className="glass-card rounded-2xl p-3.5 sm:p-4 flex flex-col gap-1">
             <div className="flex items-center justify-between">
               <span className="text-[10px] sm:text-[11px] font-bold tracking-[0.12em] text-zinc-500">
                 {c.label}

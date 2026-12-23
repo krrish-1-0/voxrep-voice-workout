@@ -1,25 +1,43 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 
-export function CustomExerciseModal({ open, onClose, onSave }) {
+export function CustomExerciseModal({ open, editingExercise, onClose, onSave }) {
   const [name, setName] = useState("");
   const [mode, setMode] = useState("reps");
   const [target, setTarget] = useState(15);
   const [sets, setSets] = useState(3);
   const [rest, setRest] = useState(45);
 
+  useEffect(() => {
+    if (open && editingExercise) {
+      setName(editingExercise.name || "");
+      setMode(editingExercise.mode || "reps");
+      setTarget(editingExercise.target || 15);
+      setSets(editingExercise.sets || 3);
+      setRest(editingExercise.rest || 45);
+    } else if (open) {
+      setName("");
+      setMode("reps");
+      setTarget(15);
+      setSets(3);
+      setRest(45);
+    }
+  }, [open, editingExercise]);
+
   if (!open) return null;
 
   function handleModeChange(nextMode) {
     setMode(nextMode);
-    setTarget(nextMode === "reps" ? 15 : 45);
+    if (!editingExercise) {
+      setTarget(nextMode === "reps" ? 15 : 45);
+    }
   }
 
   function handleSubmit(e) {
     e.preventDefault();
     if (!name.trim()) return;
     onSave({
-      id: `custom-${Date.now().toString(36)}`,
+      id: editingExercise?.id || `custom-${Date.now().toString(36)}`,
       name: name.trim(),
       mode,
       target: Math.max(1, Number(target) || 15),
@@ -28,7 +46,6 @@ export function CustomExerciseModal({ open, onClose, onSave }) {
       kcalPerUnit: mode === "reps" ? 0.5 : 0.15,
       isCustom: true,
     });
-    setName("");
     onClose();
   }
 
@@ -37,10 +54,15 @@ export function CustomExerciseModal({ open, onClose, onSave }) {
       className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div className="glass-card rounded-2xl w-full max-w-md p-5 sm:p-6 flex flex-col gap-4">
         <div className="flex items-center justify-between">
-          <h3 className="font-display text-xl font-bold">Create Custom Exercise</h3>
+          <h3 className="font-display text-xl font-bold">
+            {editingExercise ? "Edit Custom Exercise" : "Create Custom Exercise"}
+          </h3>
           <button
             type="button"
             onClick={onClose}
@@ -85,7 +107,7 @@ export function CustomExerciseModal({ open, onClose, onSave }) {
                   onChange={() => handleModeChange("reps")}
                   className="accent-[#CCFF00]"
                 />
-                <span>Voice Rep Counter</span>
+                <span>Rep Counter</span>
               </label>
               <label
                 className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-xs sm:text-sm cursor-pointer ${
@@ -109,7 +131,7 @@ export function CustomExerciseModal({ open, onClose, onSave }) {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div className="flex flex-col gap-1">
               <label htmlFor="customTarget" className="text-xs font-semibold text-zinc-400">
-                {mode === "reps" ? "Target Reps / Set" : "Hold Duration (s)"}
+                {mode === "reps" ? "Target Reps" : "Hold (sec)"}
               </label>
               <input
                 id="customTarget"
@@ -139,7 +161,7 @@ export function CustomExerciseModal({ open, onClose, onSave }) {
             </div>
             <div className="flex flex-col gap-1">
               <label htmlFor="customRest" className="text-xs font-semibold text-zinc-400">
-                Auto-Rest (sec)
+                Rest (sec)
               </label>
               <input
                 id="customRest"
@@ -166,7 +188,7 @@ export function CustomExerciseModal({ open, onClose, onSave }) {
               type="submit"
               className="px-4 py-2 rounded-xl bg-volt text-obsidian text-sm font-extrabold"
             >
-              Save &amp; Load Exercise
+              {editingExercise ? "Save Changes" : "Save & Launch"}
             </button>
           </div>
         </form>

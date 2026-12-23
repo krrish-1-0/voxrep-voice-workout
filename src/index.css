@@ -5,11 +5,13 @@
 @layer base {
   html,
   body {
-    background-color: #09090b;
+    background: radial-gradient(circle at 50% 0%, #141418 0%, #09090b 55%, #050506 100%);
     color: #fafafa;
     font-family: "Inter", system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
     overflow-x: hidden;
+    min-height: 100dvh;
   }
 }
 
@@ -19,12 +21,63 @@
 }
 
 .glass-card {
-  background: rgba(24, 24, 27, 0.8);
+  background: rgba(20, 20, 24, 0.82);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 18px 42px -24px rgba(0, 0, 0, 0.85);
 }
 
 .safe-pb {
   padding-bottom: calc(28px + env(safe-area-inset-bottom));
+}
+
+@keyframes repPop {
+  0% {
+    transform: scale(0.84);
+    text-shadow: 0 0 28px rgba(204, 255, 0, 0.65);
+  }
+  55% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+    text-shadow: 0 0 0 transparent;
+  }
+}
+
+@keyframes fadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-rep-pop {
+  animation: repPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-fade-in {
+  animation: fadeSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Remove number spinners */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-rep-pop,
+  .animate-fade-in {
+    animation: none !important;
+  }
 }

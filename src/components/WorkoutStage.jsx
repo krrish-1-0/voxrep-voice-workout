@@ -1,5 +1,5 @@
-import { ChevronLeft, Play, Pause, SkipForward, RotateCcw, CheckCircle2 } from "lucide-react";
-import { formatTime } from "../data/presets";
+import { ChevronLeft, Play, Pause, SkipForward, RotateCcw, CheckCircle2, Undo2, Shield, Timer } from "lucide-react";
+import { PACER_OPTIONS, formatTime } from "../data/presets";
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 140;
 
@@ -14,11 +14,15 @@ export function WorkoutStage({
   completedSetsData,
   bumpKey,
   isListening,
+  echoShieldActive,
   micBars,
   micVolume,
   transcriptState,
+  pacerSec,
+  onChangePacer,
   onBack,
   onPrimaryTap,
+  onUndoRep,
   onStartPause,
   onRestOrNextSet,
   onResetSet,
@@ -33,29 +37,27 @@ export function WorkoutStage({
   let targetDisplay = `OF ${exercise.target} REPS`;
   let progressRatio = 0;
   let primaryTapLabel = "+1 REP";
-  let primaryTapSub = 'Or say "Count" / "One"';
+  let primaryTapSub = pacerSec > 0 ? `Auto-Pacer: every ${pacerSec}s · or tap` : 'Tap or say "Count" / "One"';
 
   if (isResting) {
     phaseLabel = "RESTING — BREATHE";
     mainDisplay = restRemaining;
     targetDisplay = `NEXT: SET ${currentSet + 1} OF ${exercise.sets}`;
-    progressRatio = exercise.rest > 0 ? (exercise.rest - restRemaining) / exercise.rest : 1;
+    progressRatio = exercise.rest > 0 ? Math.min(1, (exercise.rest - restRemaining) / exercise.rest) : 1;
     primaryTapLabel = "+10s REST";
-    primaryTapSub = 'Or say "Add time" / "Plus ten"';
+    primaryTapSub = 'Tap or say "Add time"';
   } else if (isRepsMode) {
-    phaseLabel =
-      status === "ready" ? 'READY — SAY "START" OR "COUNT"' : isPaused ? "PAUSED" : "ACTIVE SET";
+    phaseLabel = status === "ready" ? "READY — TAP START OR COUNT" : isPaused ? "PAUSED" : "ACTIVE SET";
     mainDisplay = currentReps;
     targetDisplay = `OF ${exercise.target} REPS`;
     progressRatio = exercise.target > 0 ? Math.min(1, currentReps / exercise.target) : 0;
   } else {
-    phaseLabel = status === "ready" ? 'READY — SAY "START"' : isPaused ? "PAUSED" : "HOLD / WORK";
+    phaseLabel = status === "ready" ? "READY — TAP START" : isPaused ? "PAUSED" : "WORK / HOLD";
     mainDisplay = timerRemaining;
     targetDisplay = `SECONDS (TARGET ${exercise.target}s)`;
-    progressRatio =
-      exercise.target > 0 ? Math.min(1, (exercise.target - timerRemaining) / exercise.target) : 0;
+    progressRatio = exercise.target > 0 ? Math.min(1, (exercise.target - timerRemaining) / exercise.target) : 0;
     primaryTapLabel = "+10 SECONDS";
-    primaryTapSub = 'Or say "Add time" / "Plus ten"';
+    primaryTapSub = 'Tap or say "Add time"';
   }
 
   const dashOffset = RING_CIRCUMFERENCE * (1 - progressRatio);
@@ -63,10 +65,7 @@ export function WorkoutStage({
   const phaseColor = isResting ? "text-cyanpulse" : isPaused ? "text-amberpulse" : "text-volt";
 
   return (
-    <section
-      className="glass-card rounded-3xl p-4 sm:p-6 flex flex-col gap-4 sm:gap-6"
-      aria-live="polite"
-    >
+    <section className="glass-card rounded-3xl p-4 sm:p-6 flex flex-col gap-4 sm:gap-5 animate-fade-in" aria-live="polite">
       {/* Top Meta Row */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <button
@@ -78,13 +77,13 @@ export function WorkoutStage({
           <span>Exercises</span>
         </button>
 
-        <div className="order-3 sm:order-2 basis-full sm:basis-auto sm:flex-1 flex sm:flex-col items-center justify-between sm:justify-center gap-2 text-left sm:text-center">
+        <div className="order-3 sm:order-2 basis-full sm:basis-auto sm:flex-1 flex sm:flex-col items-center justify-between sm:justify-center gap-1.5 text-left sm:text-center">
           <span
             className={`text-[10px] font-extrabold tracking-[0.14em] px-2.5 py-0.5 rounded-full ${
               isRepsMode ? "bg-volt/15 text-volt" : "bg-cyanpulse/15 text-cyanpulse"
             }`}
           >
-            {isRepsMode ? "VOICE REP COUNTER" : "COUNTDOWN TIMER"}
+            {isRepsMode ? "VOICE & PACER REPS" : "COUNTDOWN TIMER"}
           </span>
           <h2 className="font-display text-xl sm:text-2xl font-bold">{exercise.name}</h2>
         </div>
@@ -105,28 +104,47 @@ export function WorkoutStage({
         </div>
       </div>
 
+      {/* Auto-Pacer Selector (for Rep Mode — guaranteed hands-free backup!) */}
+      {isRepsMode && (
+        <div className="flex flex-wrap items-center justify-center gap-1.5 bg-white/[0.03] border border-white/[0.08] rounded-2xl px-3 py-2">
+          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-zinc-400 mr-1">
+            <Timer className="w-3.5 h-3.5 text-volt" />
+            Auto-Pacer:
+          </span>
+          {PACER_OPTIONS.map((opt) => {
+            const active = pacerSec === opt.sec;
+            return (
+              <button
+                key={opt.label}
+                type="button"
+                onClick={() => onChangePacer(opt.sec)}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
+                  active
+                    ? "bg-volt text-obsidian border-volt"
+                    : "bg-white/[0.04] text-zinc-400 border-white/10 hover:text-white"
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* Centerpiece Radial Ring + Audio Waveform */}
-      <div className="flex flex-col items-center gap-3.5 sm:gap-4">
-        <div className="relative w-[min(260px,68vw)] sm:w-[min(320px,78vw)] h-[min(260px,68vw)] sm:h-[min(320px,78vw)] grid place-items-center">
-          {/* Audio-Reactive Mic Pulse Ring */}
+      <div className="flex flex-col items-center gap-3.5">
+        <div className="relative w-[min(256px,68vw)] sm:w-[min(310px,76vw)] h-[min(256px,68vw)] sm:h-[min(310px,76vw)] grid place-items-center">
           <div
             className="absolute inset-2.5 rounded-full border-2 pointer-events-none transition-transform duration-75"
             style={{
               borderColor: ringStroke,
               transform: `scale(${(1 + micVolume * 0.14).toFixed(3)})`,
-              opacity: (0.14 + micVolume * 0.65).toFixed(2),
+              opacity: isListening ? (0.14 + micVolume * 0.65).toFixed(2) : "0.12",
             }}
           />
 
           <svg className="w-full h-full -rotate-90" viewBox="0 0 320 320">
-            <circle
-              cx="160"
-              cy="160"
-              r="140"
-              fill="none"
-              stroke="rgba(255,255,255,0.07)"
-              strokeWidth="14"
-            />
+            <circle cx="160" cy="160" r="140" fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="14" />
             <circle
               cx="160"
               cy="160"
@@ -138,7 +156,7 @@ export function WorkoutStage({
               strokeDasharray={RING_CIRCUMFERENCE}
               strokeDashoffset={dashOffset.toFixed(2)}
               style={{
-                transition: "stroke-dashoffset 0.3s cubic-bezier(0.22,1,0.36,1), stroke 0.3s ease",
+                transition: "stroke-dashoffset 0.28s cubic-bezier(0.22,1,0.36,1), stroke 0.3s ease",
                 filter: `drop-shadow(0 0 12px ${ringStroke}66)`,
               }}
             />
@@ -150,7 +168,9 @@ export function WorkoutStage({
             </span>
             <div
               key={bumpKey}
-              className="tabular-nums text-[clamp(4rem,16vw,7rem)] font-extrabold leading-[0.95] tracking-tight text-zinc-50"
+              className={`tabular-nums text-[clamp(3.8rem,15vw,6.8rem)] font-extrabold leading-[0.95] tracking-tight text-zinc-50 ${
+                bumpKey > 0 ? "animate-rep-pop" : ""
+              }`}
             >
               {mainDisplay}
             </div>
@@ -160,16 +180,16 @@ export function WorkoutStage({
           </div>
         </div>
 
-        {/* 16-Bar Real-Time Audio Waveform */}
-        <div className="flex items-center justify-center gap-1 h-8" aria-hidden="true">
+        {/* Real-Time Audio Waveform */}
+        <div className="flex items-center justify-center gap-1 h-7" aria-hidden="true">
           {micBars.map((level, idx) => (
             <div
               key={idx}
               className="w-1.5 rounded-full transition-all duration-75"
               style={{
-                height: `${Math.max(5, Math.round(level * 30))}px`,
-                backgroundColor: isResting ? "#00E5FF" : "#CCFF00",
-                opacity: 0.3 + level * 0.7,
+                height: `${Math.max(4, Math.round((isListening ? level : 0.14) * 26))}px`,
+                backgroundColor: isResting ? "#00E5FF" : isListening ? "#CCFF00" : "#52525b",
+                opacity: isListening ? 0.35 + level * 0.65 : 0.35,
               }}
             />
           ))}
@@ -192,31 +212,44 @@ export function WorkoutStage({
                     : "border-white/10 text-zinc-500 bg-white/[0.02]"
                 }`}
               >
-                {done
-                  ? `Set ${s}: ${val ?? exercise.target}${isRepsMode ? "" : "s"}`
-                  : `Set ${s}`}
+                {done ? `Set ${s}: ${val ?? exercise.target}${isRepsMode ? "" : "s"}` : `Set ${s}`}
               </span>
             );
           })}
         </div>
       </div>
 
-      {/* Glove / Elbow-Friendly Fallback Controls */}
+      {/* Controls */}
       <div className="flex flex-col gap-2.5 sm:gap-3">
-        <button
-          type="button"
-          onClick={onPrimaryTap}
-          className="w-full min-h-[74px] sm:min-h-[82px] rounded-2xl bg-volt text-obsidian font-display font-extrabold flex flex-col items-center justify-center active:scale-[0.98] transition select-none"
-        >
-          <span className="text-xl sm:text-2xl tracking-wide">{primaryTapLabel}</span>
-          <span className="font-sans text-xs font-semibold opacity-75">{primaryTapSub}</span>
-        </button>
+        <div className="flex gap-2.5">
+          <button
+            type="button"
+            onClick={onPrimaryTap}
+            className="flex-1 min-h-[72px] sm:min-h-[80px] rounded-2xl bg-volt text-obsidian font-display font-extrabold flex flex-col items-center justify-center active:scale-[0.98] transition select-none shadow-[0_10px_28px_-10px_rgba(204,255,0,0.5)]"
+          >
+            <span className="text-xl sm:text-2xl tracking-wide">{primaryTapLabel}</span>
+            <span className="font-sans text-xs font-semibold opacity-75">{primaryTapSub}</span>
+          </button>
+
+          {isRepsMode && !isResting && (
+            <button
+              type="button"
+              disabled={currentReps <= 0}
+              onClick={onUndoRep}
+              className="w-20 sm:w-24 rounded-2xl bg-white/[0.06] hover:bg-white/10 border border-white/15 font-display font-bold flex flex-col items-center justify-center gap-0.5 text-zinc-200 active:scale-95 transition disabled:opacity-30"
+              title="Undo last rep (-1)"
+            >
+              <Undo2 className="w-5 h-5" />
+              <span className="text-xs">-1</span>
+            </button>
+          )}
+        </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           <button
             type="button"
             onClick={onStartPause}
-            className="min-h-[54px] sm:min-h-[60px] rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 font-display font-bold text-sm inline-flex items-center justify-center gap-2 active:scale-95 transition"
+            className="min-h-[52px] rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 font-display font-bold text-sm inline-flex items-center justify-center gap-2 active:scale-95 transition"
           >
             {status === "active" || status === "resting" ? (
               <>
@@ -234,49 +267,59 @@ export function WorkoutStage({
           <button
             type="button"
             onClick={onRestOrNextSet}
-            className="min-h-[54px] sm:min-h-[60px] rounded-xl bg-cyanpulse/15 hover:bg-cyanpulse/25 border border-cyanpulse/35 text-cyanpulse font-display font-bold text-sm inline-flex items-center justify-center gap-2 active:scale-95 transition"
+            className="min-h-[52px] rounded-xl bg-cyanpulse/15 hover:bg-cyanpulse/25 border border-cyanpulse/35 text-cyanpulse font-display font-bold text-sm inline-flex items-center justify-center gap-2 active:scale-95 transition"
           >
             <SkipForward className="w-4 h-4" />
-            <span>REST / NEXT</span>
+            <span>{isResting ? "SKIP REST" : "DONE SET"}</span>
           </button>
 
           <button
             type="button"
             onClick={onResetSet}
-            className="min-h-[54px] sm:min-h-[60px] rounded-xl bg-white/[0.04] hover:bg-white/10 border border-white/10 text-zinc-300 font-display font-bold text-sm inline-flex items-center justify-center gap-2 active:scale-95 transition"
+            className="min-h-[52px] rounded-xl bg-white/[0.04] hover:bg-white/10 border border-white/10 text-zinc-300 font-display font-bold text-sm inline-flex items-center justify-center gap-2 active:scale-95 transition"
           >
             <RotateCcw className="w-4 h-4" />
-            <span>RESET</span>
+            <span>RESET SET</span>
           </button>
 
           <button
             type="button"
             onClick={onFinishAndSave}
-            className="min-h-[54px] sm:min-h-[60px] rounded-xl bg-crimson/15 hover:bg-crimson/25 border border-crimson/40 text-crimson font-display font-bold text-sm inline-flex items-center justify-center gap-2 active:scale-95 transition"
+            className="min-h-[52px] rounded-xl bg-crimson/15 hover:bg-crimson/25 border border-crimson/40 text-crimson font-display font-bold text-sm inline-flex items-center justify-center gap-2 active:scale-95 transition"
           >
             <CheckCircle2 className="w-4 h-4" />
-            <span>FINISH &amp; SAVE</span>
+            <span>FINISH</span>
           </button>
         </div>
       </div>
 
-      {/* Live Voice Transcript Pill */}
+      {/* Honest Live Transcript + Echo Shield Status */}
       <div className="flex justify-center">
-        <div className="glass-card rounded-2xl sm:rounded-full px-4 py-2.5 flex flex-wrap items-center justify-center gap-2.5 max-w-full text-xs sm:text-sm text-zinc-400 text-center">
+        <div className="bg-white/[0.04] border border-white/10 rounded-2xl sm:rounded-full px-4 py-2 flex flex-wrap items-center justify-center gap-2 max-w-full text-xs sm:text-sm text-zinc-400 text-center">
           <span
-            className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-              isListening ? "bg-volt shadow-[0_0_10px_#CCFF00] animate-pulse" : "bg-zinc-600"
+            className={`w-2 h-2 rounded-full shrink-0 ${
+              echoShieldActive
+                ? "bg-amberpulse animate-pulse"
+                : isListening
+                ? "bg-volt shadow-[0_0_10px_#CCFF00] animate-pulse"
+                : "bg-zinc-600"
             }`}
           />
-          <span>
-            Heard: &ldquo;{transcriptState.heard}&rdquo;
-            {transcriptState.action && (
-              <>
-                {" "}
-                &rarr; <strong className="text-volt">{transcriptState.action}</strong>
-              </>
-            )}
-          </span>
+          {echoShieldActive ? (
+            <span className="inline-flex items-center gap-1 text-amberpulse font-medium">
+              <Shield className="w-3.5 h-3.5" /> Echo Shield active while speaking
+            </span>
+          ) : (
+            <span>
+              {transcriptState.heard}
+              {transcriptState.action && (
+                <>
+                  {" "}
+                  &rarr; <strong className="text-volt">{transcriptState.action}</strong>
+                </>
+              )}
+            </span>
+          )}
         </div>
       </div>
     </section>

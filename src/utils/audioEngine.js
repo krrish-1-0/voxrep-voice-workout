@@ -1,6 +1,7 @@
 class AudioEngine {
   constructor() {
     this.ctx = null;
+    this.speakingUntil = 0; // TTS Echo Shield timestamp
   }
 
   ensureContext() {
@@ -12,6 +13,13 @@ class AudioEngine {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
+  }
+
+  isSpeaking() {
+    if (typeof window !== "undefined" && "speechSynthesis" in window && window.speechSynthesis.speaking) {
+      return true;
+    }
+    return Date.now() < this.speakingUntil;
   }
 
   playTone(audioMode, freq, duration = 0.09, type = "sine", volume = 0.18, delay = 0) {
@@ -37,12 +45,17 @@ class AudioEngine {
   }
 
   playRepChime(audioMode) {
-    this.playTone(audioMode, 880, 0.07, "triangle", 0.2);
-    this.playTone(audioMode, 1320, 0.09, "sine", 0.15, 0.045);
+    this.playTone(audioMode, 880, 0.07, "triangle", 0.18);
+    this.playTone(audioMode, 1320, 0.09, "sine", 0.14, 0.045);
+  }
+
+  playUndoChime(audioMode) {
+    this.playTone(audioMode, 420, 0.08, "sine", 0.14);
+    this.playTone(audioMode, 320, 0.1, "sine", 0.12, 0.05);
   }
 
   playTick(audioMode) {
-    this.playTone(audioMode, 620, 0.06, "sine", 0.14);
+    this.playTone(audioMode, 620, 0.06, "sine", 0.13);
   }
 
   playGoChime(audioMode) {
@@ -67,14 +80,32 @@ class AudioEngine {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     try {
       if (interrupt) window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
+      const utter = new SpeechSynthesisUtterance(String(text));
       utter.rate = 1.15;
       utter.pitch = 1.0;
-      utter.volume = 0.95;
+      utter.volume = 0.92;
+
+      // Shield mic from hearing TTS output (+650ms decay tail for speaker echo)
+      this.speakingUntil = Date.now() + 1800;
+      const clearShield = () => {
+        this.speakingUntil = Date.now() + 650;
+      };
+      utter.onend = clearShield;
+      utter.onerror = clearShield;
+
       window.speechSynthesis.speak(utter);
     } catch {
       // Ignore TTS errors on restricted devices
     }
+  }
+
+  stopSpeaking() {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {}
+    }
+    this.speakingUntil = 0;
   }
 }
 

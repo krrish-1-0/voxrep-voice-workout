@@ -5,6 +5,7 @@ import {
   STORAGE_AUDIO_MODE_KEY,
   STORAGE_CUSTOM_KEY,
   STORAGE_HISTORY_KEY,
+  STORAGE_VOICE_LANG_KEY,
   computeStats,
   loadJSON,
   saveJSON,
@@ -25,6 +26,9 @@ export default function App() {
   const [audioMode, setAudioMode] = useState(
     () => localStorage.getItem(STORAGE_AUDIO_MODE_KEY) || "voice_beep"
   );
+  const [voiceLang, setVoiceLang] = useState(
+    () => localStorage.getItem(STORAGE_VOICE_LANG_KEY) || "en-US"
+  );
   const [customExercises, setCustomExercises] = useState(() => loadJSON(STORAGE_CUSTOM_KEY, []));
   const [history, setHistory] = useState(() => loadJSON(STORAGE_HISTORY_KEY, []));
 
@@ -39,14 +43,15 @@ export default function App() {
   const [restRemaining, setRestRemaining] = useState(0);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [bumpKey, setBumpKey] = useState(0);
+  const [pacerSec, setPacerSec] = useState(0); // 0 = off, > 0 = auto rep every N seconds
 
   // Modals & Drawers
   const [customModalOpen, setCustomModalOpen] = useState(false);
+  const [editingExercise, setEditingExercise] = useState(null);
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [summaryData, setSummaryData] = useState(null);
 
-  // Keep a mutable ref of latest state for interval/voice callbacks
   const stateRef = useRef({});
   stateRef.current = {
     audioMode,
@@ -62,6 +67,10 @@ export default function App() {
     history,
   };
 
+  // Drift-free Date.now() tracking refs
+  const lastTickMsRef = useRef(0);
+  const phaseEndMsRef = useRef(0);
+
   useWakeLock(Boolean(exercise) && status !== "idle");
 
   const finishWorkoutSession = useCallback((completedAllSets) => {
@@ -74,15 +83,23 @@ export default function App() {
       setsArr.push(s.currentReps);
     }
 
-    const setsDone = Math.max(setsArr.length, completedAllSets ? ex.sets : 0);
     const totalUnits =
       ex.mode === "reps"
         ? s.totalRepsCompleted
         : setsArr.reduce((a, b) => a + b, 0) || s.elapsedSeconds;
-    const estCalories = Math.max(1, Math.round(totalUnits * (ex.kcalPerUnit || 0.4)));
+
+    // Don't fabricate fake 1 kcal / empty history entries when nothing was actually performed
+    if (!completedAllSets && totalUnits === 0 && s.elapsedSeconds === 0) {
+      setStatus("idle");
+      setExercise(null);
+      return;
+    }
+
+    const setsDone = Math.max(setsArr.length, completedAllSets ? ex.sets : 0);
+    const estCalories = totalUnits > 0 ? Math.max(1, Math.round(totalUnits * (ex.kcalPerUnit || 0.4))) : 0;
 
     const record = {
-      id: Date.now().toString(36),
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
       exercise: ex.name,
       mode: ex.mode,
       dateISO: new Date().toISOString(),
@@ -114,7 +131,7 @@ export default function App() {
       if (!s.exercise) return;
       const ex = s.exercise;
       const repsVal = overrideCurrentReps ?? s.currentReps;
-      const loggedValue = ex.mode === "reps" ? repsVal : ex.target - s.timerRemaining;
+      const loggedValue = ex.mode === "reps" ? repsVal : Math.max(0, ex.target - s.timerRemaining);
 
       setCompletedSetsData((prev) => [...prev, Math.max(0, loggedValue)]);
 
@@ -125,6 +142,7 @@ export default function App() {
 
       setStatus("resting");
       setRestRemaining(ex.rest);
+      phaseEndMsRef.current = Date.now() + ex.rest * 1000;
       audioEngine.playRestChime(s.audioMode);
       audioEngine.speak(s.audioMode, `Set complete, resting ${ex.rest} seconds`, true);
     },
@@ -134,10 +152,12 @@ export default function App() {
   const advanceToNextSet = useCallback(() => {
     const s = stateRef.current;
     if (!s.exercise) return;
+    const nextTimer = s.exercise.mode === "timer" ? s.exercise.target : 0;
     setCurrentSet((prev) => prev + 1);
     setCurrentReps(0);
-    setTimerRemaining(s.exercise.mode === "timer" ? s.exercise.target : 0);
+    setTimerRemaining(nextTimer);
     setRestRemaining(0);
+    if (nextTimer > 0) phaseEndMsRef.current = Date.now() + nextTimer * 1000;
     setStatus("active");
     audioEngine.playGoChime(s.audioMode);
     audioEngine.speak(s.audioMode, "Go!", true);
@@ -148,6 +168,10 @@ export default function App() {
     if (!s.exercise) return;
     audioEngine.ensureContext();
     if (s.status === "ready" || s.status === "paused") {
+      if (s.exercise.mode === "timer") {
+        phaseEndMsRef.current = Date.now() + Math.max(0, s.timerRemaining) * 1000;
+      }
+      lastTickMsRef.current = Date.now();
       setStatus("active");
       audioEngine.playGoChime(s.audioMode);
       audioEngine.speak(s.audioMode, "Go!", true);
@@ -164,16 +188,27 @@ export default function App() {
     }
   }, []);
 
+  // FIX: Properly subtract currentReps from totalRepsCompleted so Reset Set leaves NO ghost reps!
   const handleResetSet = useCallback(() => {
     const s = stateRef.current;
     if (!s.exercise) return;
     if (s.exercise.mode === "reps") {
+      setTotalRepsCompleted((prev) => Math.max(0, prev - s.currentReps));
       setCurrentReps(0);
     } else {
       setTimerRemaining(s.exercise.target);
+      phaseEndMsRef.current = Date.now() + s.exercise.target * 1000;
     }
     audioEngine.playTick(s.audioMode);
     audioEngine.speak(s.audioMode, "Reset", true);
+  }, []);
+
+  const handleUndoRep = useCallback(() => {
+    const s = stateRef.current;
+    if (!s.exercise || s.exercise.mode !== "reps" || s.currentReps <= 0) return;
+    setCurrentReps((prev) => Math.max(0, prev - 1));
+    setTotalRepsCompleted((prev) => Math.max(0, prev - 1));
+    audioEngine.playUndoChime(s.audioMode);
   }, []);
 
   const handleAddTime = useCallback((seconds = 10) => {
@@ -181,10 +216,12 @@ export default function App() {
     if (!s.exercise) return;
     if (s.status === "resting") {
       setRestRemaining((prev) => prev + seconds);
+      phaseEndMsRef.current = Math.max(phaseEndMsRef.current, Date.now()) + seconds * 1000;
       audioEngine.playTick(s.audioMode);
       audioEngine.speak(s.audioMode, `Plus ${seconds} seconds`, true);
     } else if (s.exercise.mode === "timer") {
       setTimerRemaining((prev) => prev + seconds);
+      phaseEndMsRef.current = Math.max(phaseEndMsRef.current, Date.now()) + seconds * 1000;
       audioEngine.playTick(s.audioMode);
       audioEngine.speak(s.audioMode, `Plus ${seconds} seconds`, true);
     }
@@ -206,6 +243,7 @@ export default function App() {
     if (s.status !== "active" && s.status !== "ready") return;
 
     if (s.status === "ready") {
+      lastTickMsRef.current = Date.now();
       setStatus("active");
     }
 
@@ -222,9 +260,9 @@ export default function App() {
     }
 
     if (target >= 6 && nextReps === Math.floor(target / 2)) {
-      audioEngine.speak(s.audioMode, `${nextReps}, halfway there!`, true);
+      audioEngine.speak(s.audioMode, `${nextReps}, halfway`, true);
     } else if (target >= 6 && target - nextReps === 3) {
-      audioEngine.speak(s.audioMode, `${nextReps}, last 3 reps!`, true);
+      audioEngine.speak(s.audioMode, `${nextReps}, 3 left`, true);
     } else {
       audioEngine.speak(s.audioMode, String(nextReps), true);
     }
@@ -235,6 +273,7 @@ export default function App() {
   }, [finishWorkoutSession]);
 
   const voice = useVoiceEngine({
+    lang: voiceLang,
     workoutStatus: status,
     exerciseMode: exercise?.mode,
     onRep: handleRepIncrement,
@@ -248,54 +287,78 @@ export default function App() {
 
   const { stopListening } = voice;
 
-  // Stop listening when workout finishes / returns to idle
   useEffect(() => {
     if (status === "idle") {
       stopListening();
+      audioEngine.stopSpeaking();
     }
   }, [status, stopListening]);
 
-  // 1-second workout & rest ticker
+  // Drift-free Date.now() workout & rest ticker (updates every 250ms accurately)
   useEffect(() => {
     if (status !== "active" && status !== "resting") return;
+
+    lastTickMsRef.current = Date.now();
+    if (status === "active" && stateRef.current.exercise?.mode === "timer" && phaseEndMsRef.current <= Date.now()) {
+      phaseEndMsRef.current = Date.now() + stateRef.current.timerRemaining * 1000;
+    }
+    if (status === "resting" && phaseEndMsRef.current <= Date.now()) {
+      phaseEndMsRef.current = Date.now() + stateRef.current.restRemaining * 1000;
+    }
+
+    let lastTimerSecShown = stateRef.current.timerRemaining;
+    let lastRestSecShown = stateRef.current.restRemaining;
 
     const id = setInterval(() => {
       const s = stateRef.current;
       if (!s.exercise) return;
+      const now = Date.now();
 
-      setElapsedSeconds((prev) => prev + 1);
+      // Update elapsed seconds accurately without drift
+      const deltaSec = Math.floor((now - lastTickMsRef.current) / 1000);
+      if (deltaSec >= 1) {
+        lastTickMsRef.current += deltaSec * 1000;
+        setElapsedSeconds((prev) => prev + deltaSec);
+      }
 
       if (s.status === "active" && s.exercise.mode === "timer") {
-        const nextT = Math.max(0, s.timerRemaining - 1);
-        setTimerRemaining(nextT);
-
-        if (s.exercise.target >= 12 && nextT === Math.floor(s.exercise.target / 2)) {
-          audioEngine.speak(s.audioMode, "Halfway there", true);
-        } else if (nextT > 0 && nextT <= 3) {
-          audioEngine.playTick(s.audioMode);
-          audioEngine.speak(s.audioMode, String(nextT), true);
-        }
-
-        if (nextT <= 0) {
-          completeCurrentSet();
+        const nextT = Math.max(0, Math.ceil((phaseEndMsRef.current - now) / 1000));
+        if (nextT !== lastTimerSecShown) {
+          lastTimerSecShown = nextT;
+          setTimerRemaining(nextT);
+          if (s.exercise.target >= 12 && nextT === Math.floor(s.exercise.target / 2)) {
+            audioEngine.speak(s.audioMode, "Halfway there", true);
+          } else if (nextT > 0 && nextT <= 3) {
+            audioEngine.playTick(s.audioMode);
+            audioEngine.speak(s.audioMode, String(nextT), true);
+          }
+          if (nextT <= 0) completeCurrentSet();
         }
       } else if (s.status === "resting") {
-        const nextR = Math.max(0, s.restRemaining - 1);
-        setRestRemaining(nextR);
-
-        if (nextR > 0 && nextR <= 3) {
-          audioEngine.playTick(s.audioMode);
-          audioEngine.speak(s.audioMode, String(nextR), true);
-        }
-
-        if (nextR <= 0) {
-          advanceToNextSet();
+        const nextR = Math.max(0, Math.ceil((phaseEndMsRef.current - now) / 1000));
+        if (nextR !== lastRestSecShown) {
+          lastRestSecShown = nextR;
+          setRestRemaining(nextR);
+          if (nextR > 0 && nextR <= 3) {
+            audioEngine.playTick(s.audioMode);
+            audioEngine.speak(s.audioMode, String(nextR), true);
+          }
+          if (nextR <= 0) advanceToNextSet();
         }
       }
-    }, 1000);
+    }, 250);
 
     return () => clearInterval(id);
   }, [status, advanceToNextSet, completeCurrentSet]);
+
+  // Built-in Auto-Pacer Metronome (works 100% hands-free even without mic!)
+  useEffect(() => {
+    if (pacerSec <= 0 || status !== "active" || exercise?.mode !== "reps") return;
+    const id = setInterval(() => {
+      handleRepIncrement();
+    }, Math.round(pacerSec * 1000));
+    return () => clearInterval(id);
+  }, [pacerSec, status, exercise?.mode, handleRepIncrement]);
 
   function loadExercise(item) {
     setExercise({ ...item });
@@ -306,23 +369,21 @@ export default function App() {
     setElapsedSeconds(0);
     setTimerRemaining(item.mode === "timer" ? item.target : 0);
     setRestRemaining(0);
+    phaseEndMsRef.current = 0;
     setStatus("ready");
 
     audioEngine.ensureContext();
     voice.startListening();
-    voice.setTranscriptState({ heard: 'Say "Start" or "Count" anytime', action: null });
   }
 
   function exitStage() {
     voice.stopListening();
+    audioEngine.stopSpeaking();
     setExercise(null);
     setStatus("idle");
   }
 
-  const allExercises = useMemo(
-    () => [...DEFAULT_PRESETS, ...customExercises],
-    [customExercises]
-  );
+  const allExercises = useMemo(() => [...DEFAULT_PRESETS, ...customExercises], [customExercises]);
   const stats = useMemo(() => computeStats(history), [history]);
 
   const ambientClass =
@@ -333,10 +394,9 @@ export default function App() {
       : "from-volt/10";
 
   return (
-    <div className="min-h-screen bg-obsidian text-zinc-50 relative overflow-x-hidden">
-      {/* Ambient Background Glow */}
+    <div className="min-h-[100dvh] text-zinc-50 relative overflow-x-hidden">
       <div
-        className={`fixed inset-x-0 top-0 h-[480px] pointer-events-none bg-gradient-to-b ${ambientClass} to-transparent transition-colors duration-500`}
+        className={`fixed inset-x-0 top-0 h-[440px] pointer-events-none bg-gradient-to-b ${ambientClass} to-transparent transition-colors duration-500`}
       />
 
       <div className="relative z-10 max-w-6xl mx-auto px-3 sm:px-5 pt-3 sm:pt-5 safe-pb flex flex-col gap-3.5 sm:gap-4.5">
@@ -347,6 +407,11 @@ export default function App() {
             audioEngine.ensureContext();
             if (voice.isListening) voice.stopListening();
             else voice.startListening();
+          }}
+          voiceLang={voiceLang}
+          onChangeVoiceLang={(code) => {
+            setVoiceLang(code);
+            localStorage.setItem(STORAGE_VOICE_LANG_KEY, code);
           }}
           audioMode={audioMode}
           onCycleAudioMode={() => {
@@ -361,7 +426,6 @@ export default function App() {
           historyCount={history.length}
         />
 
-        {/* Mic Permission / Browser Warning Banner */}
         {voice.micAlert && (
           <div
             role="alert"
@@ -403,7 +467,14 @@ export default function App() {
             <PresetLauncher
               exercises={allExercises}
               onSelect={loadExercise}
-              onOpenCustom={() => setCustomModalOpen(true)}
+              onOpenCustom={() => {
+                setEditingExercise(null);
+                setCustomModalOpen(true);
+              }}
+              onEditCustom={(ex) => {
+                setEditingExercise(ex);
+                setCustomModalOpen(true);
+              }}
               onDeleteCustom={(id) => {
                 const next = customExercises.filter((c) => c.id !== id);
                 setCustomExercises(next);
@@ -422,9 +493,18 @@ export default function App() {
               completedSetsData={completedSetsData}
               bumpKey={bumpKey}
               isListening={voice.isListening}
+              echoShieldActive={voice.echoShieldActive}
               micBars={voice.micBars}
               micVolume={voice.micVolume}
               transcriptState={voice.transcriptState}
+              pacerSec={pacerSec}
+              onChangePacer={(sec) => {
+                setPacerSec(sec);
+                if (sec > 0 && status === "ready") {
+                  audioEngine.ensureContext();
+                  setStatus("active");
+                }
+              }}
               onBack={exitStage}
               onPrimaryTap={() => {
                 audioEngine.ensureContext();
@@ -434,6 +514,7 @@ export default function App() {
                   handleRepIncrement();
                 }
               }}
+              onUndoRep={handleUndoRep}
               onStartPause={() => {
                 if (status === "active" || status === "resting") handlePause();
                 else handleStartResume();
@@ -448,12 +529,19 @@ export default function App() {
 
       <CustomExerciseModal
         open={customModalOpen}
-        onClose={() => setCustomModalOpen(false)}
-        onSave={(newEx) => {
-          const next = [...customExercises, newEx];
+        editingExercise={editingExercise}
+        onClose={() => {
+          setCustomModalOpen(false);
+          setEditingExercise(null);
+        }}
+        onSave={(savedEx) => {
+          const exists = customExercises.some((c) => c.id === savedEx.id);
+          const next = exists
+            ? customExercises.map((c) => (c.id === savedEx.id ? savedEx : c))
+            : [...customExercises, savedEx];
           setCustomExercises(next);
           saveJSON(STORAGE_CUSTOM_KEY, next);
-          loadExercise(newEx);
+          if (!exists) loadExercise(savedEx);
         }}
       />
 
@@ -471,6 +559,11 @@ export default function App() {
         open={historyOpen}
         onClose={() => setHistoryOpen(false)}
         history={history}
+        onDeleteItem={(id) => {
+          const next = history.filter((h) => h.id !== id);
+          setHistory(next);
+          saveJSON(STORAGE_HISTORY_KEY, next);
+        }}
         onClearHistory={() => {
           setHistory([]);
           saveJSON(STORAGE_HISTORY_KEY, []);

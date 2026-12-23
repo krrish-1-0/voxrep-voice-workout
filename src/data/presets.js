@@ -1,6 +1,22 @@
 export const STORAGE_HISTORY_KEY = "voxrep_history_v1";
 export const STORAGE_CUSTOM_KEY = "voxrep_custom_exercises_v1";
 export const STORAGE_AUDIO_MODE_KEY = "voxrep_audio_mode_v1";
+export const STORAGE_VOICE_LANG_KEY = "voxrep_voice_lang_v1";
+
+export const VOICE_LANGS = [
+  { code: "en-US", label: "EN-US" },
+  { code: "en-IN", label: "EN-IN" },
+  { code: "hi-IN", label: "HI-IN" },
+];
+
+export const PACER_OPTIONS = [
+  { label: "Off", sec: 0 },
+  { label: "1.5s", sec: 1.5 },
+  { label: "2s", sec: 2 },
+  { label: "2.5s", sec: 2.5 },
+  { label: "3s", sec: 3 },
+  { label: "4s", sec: 4 },
+];
 
 export const DEFAULT_PRESETS = [
   { id: "pushups", name: "Push-Ups", mode: "reps", target: 15, sets: 3, rest: 45, kcalPerUnit: 0.45 },
@@ -15,7 +31,9 @@ export const DEFAULT_PRESETS = [
 export function loadJSON(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    return parsed ?? fallback;
   } catch {
     return fallback;
   }
@@ -30,8 +48,9 @@ export function saveJSON(key, val) {
 }
 
 export function formatTime(totalSec) {
-  const m = Math.floor(totalSec / 60);
-  const s = totalSec % 60;
+  const safe = Math.max(0, Math.floor(Number(totalSec) || 0));
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
@@ -42,7 +61,9 @@ export function toLocalDateKey(date) {
 }
 
 export function computeStats(history) {
+  const list = Array.isArray(history) ? history : [];
   let lifetimeReps = 0;
+  let lifetimeSec = 0;
   let prReps = 0;
   let weekWorkouts = 0;
 
@@ -50,12 +71,17 @@ export function computeStats(history) {
   const weekAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
   const daySet = new Set();
 
-  history.forEach((h) => {
-    lifetimeReps += h.totalReps || 0;
-    if ((h.totalReps || 0) > prReps) prReps = h.totalReps;
+  list.forEach((h) => {
+    const r = Number(h.totalReps) || 0;
+    const sec = Number(h.durationSeconds) || 0;
+    lifetimeReps += r;
+    lifetimeSec += sec;
+    if (r > prReps) prReps = r;
     const d = new Date(h.dateISO);
-    if (d >= weekAgo) weekWorkouts += 1;
-    daySet.add(toLocalDateKey(d));
+    if (!Number.isNaN(d.getTime())) {
+      if (d >= weekAgo) weekWorkouts += 1;
+      daySet.add(toLocalDateKey(d));
+    }
   });
 
   let streak = 0;
@@ -68,7 +94,7 @@ export function computeStats(history) {
     cursor.setDate(cursor.getDate() - 1);
   }
 
-  return { streak, lifetimeReps, weekWorkouts, prReps };
+  return { streak, lifetimeReps, lifetimeSec, weekWorkouts, prReps };
 }
 
 function downloadFile(filename, content, mime) {
@@ -84,6 +110,7 @@ function downloadFile(filename, content, mime) {
 }
 
 export function exportHistoryJSON(history) {
+  if (!Array.isArray(history) || !history.length) return;
   downloadFile(
     `voxrep-history-${toLocalDateKey(new Date())}.json`,
     JSON.stringify(history, null, 2),
@@ -92,6 +119,7 @@ export function exportHistoryJSON(history) {
 }
 
 export function exportHistoryCSV(history) {
+  if (!Array.isArray(history) || !history.length) return;
   const headers = [
     "Date",
     "Exercise",
@@ -104,7 +132,7 @@ export function exportHistoryCSV(history) {
   ];
   const rows = history.map((h) => [
     h.dateISO,
-    `"${(h.exercise || "").replace(/"/g, '""')}"`,
+    `"${String(h.exercise || "").replace(/"/g, '""')}"`,
     h.mode,
     h.setsCompleted,
     h.targetSets,
