@@ -51,31 +51,31 @@ export function CustomExerciseModal({ open, editingExercise, onClose, onSave }) 
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="glass-card rounded-2xl w-full max-w-md p-5 sm:p-6 flex flex-col gap-4">
+      <div className="panel border-line-strong rounded-2xl w-full max-w-md p-5 sm:p-6 flex flex-col gap-5 animate-fade-in">
         <div className="flex items-center justify-between">
-          <h3 className="font-display text-xl font-bold">
-            {editingExercise ? "Edit Custom Exercise" : "Create Custom Exercise"}
+          <h3 className="font-display text-2xl font-bold tracking-tight text-ink">
+            {editingExercise ? "Edit Exercise" : "New Exercise"}
           </h3>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-zinc-400 hover:text-zinc-100"
+            className="w-9 h-9 grid place-items-center rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-ink transition"
             aria-label="Close"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="customName" className="text-xs font-semibold text-zinc-400">
+            <label htmlFor="customName" className="text-xs font-extrabold tracking-wider uppercase text-muted">
               Exercise Name
             </label>
             <input
@@ -86,52 +86,44 @@ export function CustomExerciseModal({ open, editingExercise, onClose, onSave }) 
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g., Kettlebell Swings"
-              className="bg-white/5 border border-white/15 rounded-xl px-3 py-2.5 text-sm text-zinc-100 focus:border-volt outline-none"
+              className="min-h-[48px] bg-surface-2 border border-line-strong rounded-xl px-3.5 text-base font-semibold text-ink placeholder:text-dim focus:border-active outline-none"
             />
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-semibold text-zinc-400">Workout Mode</span>
+            <span className="text-xs font-extrabold tracking-wider uppercase text-muted">
+              Mode
+            </span>
             <div className="grid grid-cols-2 gap-2.5">
-              <label
-                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-xs sm:text-sm cursor-pointer ${
+              <button
+                type="button"
+                onClick={() => handleModeChange("reps")}
+                className={`min-h-[48px] px-3 rounded-xl border text-sm font-extrabold tracking-wide transition ${
                   mode === "reps"
-                    ? "bg-volt/15 border-volt/50 text-volt font-semibold"
-                    : "bg-white/5 border-white/10 text-zinc-300"
+                    ? "bg-active text-active-ink border-active"
+                    : "bg-surface-2 border-line text-muted hover:text-ink"
                 }`}
               >
-                <input
-                  type="radio"
-                  name="customMode"
-                  checked={mode === "reps"}
-                  onChange={() => handleModeChange("reps")}
-                  className="accent-[#CCFF00]"
-                />
-                <span>Rep Counter</span>
-              </label>
-              <label
-                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-xs sm:text-sm cursor-pointer ${
+                Rep Counter
+              </button>
+              <button
+                type="button"
+                onClick={() => handleModeChange("timer")}
+                className={`min-h-[48px] px-3 rounded-xl border text-sm font-extrabold tracking-wide transition ${
                   mode === "timer"
-                    ? "bg-cyanpulse/15 border-cyanpulse/50 text-cyanpulse font-semibold"
-                    : "bg-white/5 border-white/10 text-zinc-300"
+                    ? "bg-amber text-amber-ink border-amber"
+                    : "bg-surface-2 border-line text-muted hover:text-ink"
                 }`}
               >
-                <input
-                  type="radio"
-                  name="customMode"
-                  checked={mode === "timer"}
-                  onChange={() => handleModeChange("timer")}
-                  className="accent-[#00E5FF]"
-                />
-                <span>Countdown Timer</span>
-              </label>
+                Timer / Hold
+              </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <div className="flex flex-col gap-1">
-              <label htmlFor="customTarget" className="text-xs font-semibold text-zinc-400">
-                {mode === "reps" ? "Target Reps" : "Hold (sec)"}
+          <div className="grid grid-cols-3 gap-2.5">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="customTarget" className="text-[11px] font-extrabold tracking-wider uppercase text-muted">
+                {mode === "reps" ? "Reps" : "Sec"}
               </label>
               <input
                 id="customTarget"
@@ -141,12 +133,12 @@ export function CustomExerciseModal({ open, editingExercise, onClose, onSave }) 
                 value={target}
                 onChange={(e) => setTarget(e.target.value)}
                 required
-                className="bg-white/5 border border-white/15 rounded-xl px-3 py-2 text-sm text-zinc-100 focus:border-volt outline-none"
+                className="min-h-[48px] tabular-nums text-lg font-extrabold text-center bg-surface-2 border border-line-strong rounded-xl px-2 text-ink focus:border-active outline-none"
               />
             </div>
-            <div className="flex flex-col gap-1">
-              <label htmlFor="customSets" className="text-xs font-semibold text-zinc-400">
-                Total Sets
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="customSets" className="text-[11px] font-extrabold tracking-wider uppercase text-muted">
+                Sets
               </label>
               <input
                 id="customSets"
@@ -156,12 +148,12 @@ export function CustomExerciseModal({ open, editingExercise, onClose, onSave }) 
                 value={sets}
                 onChange={(e) => setSets(e.target.value)}
                 required
-                className="bg-white/5 border border-white/15 rounded-xl px-3 py-2 text-sm text-zinc-100 focus:border-volt outline-none"
+                className="min-h-[48px] tabular-nums text-lg font-extrabold text-center bg-surface-2 border border-line-strong rounded-xl px-2 text-ink focus:border-active outline-none"
               />
             </div>
-            <div className="flex flex-col gap-1">
-              <label htmlFor="customRest" className="text-xs font-semibold text-zinc-400">
-                Rest (sec)
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="customRest" className="text-[11px] font-extrabold tracking-wider uppercase text-muted">
+                Rest (s)
               </label>
               <input
                 id="customRest"
@@ -171,24 +163,24 @@ export function CustomExerciseModal({ open, editingExercise, onClose, onSave }) 
                 value={rest}
                 onChange={(e) => setRest(e.target.value)}
                 required
-                className="bg-white/5 border border-white/15 rounded-xl px-3 py-2 text-sm text-zinc-100 focus:border-volt outline-none"
+                className="min-h-[48px] tabular-nums text-lg font-extrabold text-center bg-surface-2 border border-line-strong rounded-xl px-2 text-ink focus:border-active outline-none"
               />
             </div>
           </div>
 
-          <div className="flex justify-end gap-2.5 pt-2">
+          <div className="flex gap-2.5 pt-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl border border-white/15 text-sm font-semibold text-zinc-300"
+              className="flex-1 min-h-[50px] rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-sm font-bold text-ink transition"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl bg-volt text-obsidian text-sm font-extrabold"
+              className="flex-1 min-h-[50px] rounded-xl bg-active text-active-ink text-sm font-extrabold tracking-wide hover:brightness-105 active:scale-95 transition"
             >
-              {editingExercise ? "Save Changes" : "Save & Launch"}
+              {editingExercise ? "Save Changes" : "Save & Start"}
             </button>
           </div>
         </form>

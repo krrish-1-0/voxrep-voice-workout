@@ -9,24 +9,29 @@ export function HistoryDrawer({ open, onClose, history, onDeleteItem, onClearHis
 
   const days = [];
   const today = new Date();
+  const todayKey = toLocalDateKey(today);
   for (let i = 6; i >= 0; i--) {
     const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
     days.push({
       key: toLocalDateKey(d),
       label: d.toLocaleDateString(undefined, { weekday: "short" }),
+      isToday: toLocalDateKey(d) === todayKey,
       reps: 0,
       seconds: 0,
     });
   }
 
   let weeklyTotal = 0;
+  let weeklySessions = 0;
   history.forEach((h) => {
     const key = toLocalDateKey(new Date(h.dateISO));
     const match = days.find((d) => d.key === key);
     if (match) {
       match.reps += Number(h.totalReps) || 0;
       match.seconds += Number(h.durationSeconds) || 0;
-      weeklyTotal += chartMetric === "reps" ? Number(h.totalReps) || 0 : Number(h.durationSeconds) || 0;
+      weeklySessions += 1;
+      weeklyTotal +=
+        chartMetric === "reps" ? Number(h.totalReps) || 0 : Number(h.durationSeconds) || 0;
     }
   });
 
@@ -35,37 +40,50 @@ export function HistoryDrawer({ open, onClose, history, onDeleteItem, onClearHis
     ...days.map((d) => (chartMetric === "reps" ? d.reps : d.seconds))
   );
 
+  const isRepsChart = chartMetric === "reps";
+
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex justify-end"
+      className="fixed inset-0 z-50 bg-black/80 flex justify-end"
       role="dialog"
       aria-modal="true"
+      aria-label="Workout History and Analytics"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="glass-card w-full sm:max-w-md h-full sm:rounded-l-2xl p-5 flex flex-col gap-4 overflow-y-auto">
+      <div className="bg-canvas border-l border-line w-full sm:max-w-md h-full p-4 sm:p-5 flex flex-col gap-4 overflow-y-auto kinetic-scroll">
+        {/* Header */}
         <div className="flex items-center justify-between">
-          <h3 className="font-display text-xl font-bold">Workout History &amp; Analytics</h3>
+          <div>
+            <h3 className="font-display text-2xl font-bold tracking-tight text-ink leading-none">
+              Workout Log
+            </h3>
+            <p className="text-xs font-semibold text-muted mt-1 tabular-nums">
+              {weeklySessions} {weeklySessions === 1 ? "session" : "sessions"} in last 7 days
+            </p>
+          </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-zinc-400 hover:text-zinc-100"
-            aria-label="Close"
+            className="w-10 h-10 grid place-items-center rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-ink transition active:scale-95"
+            aria-label="Close history"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Real 7-Day Activity Bar Chart (zero fake duration→rep conversions!) */}
-        <div className="bg-white/[0.03] border border-white/10 rounded-2xl p-4">
-          <div className="flex items-center justify-between text-xs font-bold mb-3 gap-2">
-            <div className="flex items-center gap-1 bg-white/5 rounded-lg p-0.5 border border-white/10">
+        {/* High-Contrast 7-Day Analytics Chart */}
+        <div className="panel rounded-2xl p-4 flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-1 bg-surface-2 rounded-xl p-1 border border-line">
               <button
                 type="button"
                 onClick={() => setChartMetric("reps")}
-                className={`px-2 py-0.5 rounded-md ${
-                  chartMetric === "reps" ? "bg-volt text-obsidian" : "text-zinc-400"
+                className={`min-h-[32px] px-3 rounded-lg text-xs font-extrabold tracking-wide uppercase transition ${
+                  isRepsChart
+                    ? "bg-active text-active-ink"
+                    : "text-muted hover:text-ink"
                 }`}
               >
                 Reps
@@ -73,45 +91,92 @@ export function HistoryDrawer({ open, onClose, history, onDeleteItem, onClearHis
               <button
                 type="button"
                 onClick={() => setChartMetric("minutes")}
-                className={`px-2 py-0.5 rounded-md ${
-                  chartMetric === "minutes" ? "bg-cyanpulse text-obsidian" : "text-zinc-400"
+                className={`min-h-[32px] px-3 rounded-lg text-xs font-extrabold tracking-wide uppercase transition ${
+                  !isRepsChart
+                    ? "bg-amber text-amber-ink"
+                    : "text-muted hover:text-ink"
                 }`}
               >
                 Time
               </button>
             </div>
-            <span className={chartMetric === "reps" ? "text-volt" : "text-cyanpulse"}>
-              {chartMetric === "reps"
-                ? `${weeklyTotal.toLocaleString()} reps`
-                : `${Math.round(weeklyTotal / 60)} min`}
-            </span>
+
+            <div className="text-right">
+              <div
+                className={`tabular-nums text-2xl font-extrabold leading-none ${
+                  isRepsChart ? "text-active" : "text-amber"
+                }`}
+              >
+                {isRepsChart
+                  ? weeklyTotal.toLocaleString()
+                  : `${Math.round(weeklyTotal / 60)}m`}
+              </div>
+              <div className="text-[10px] font-bold tracking-[0.14em] uppercase text-muted mt-0.5">
+                {isRepsChart ? "7-DAY REPS" : "7-DAY TIME"}
+              </div>
+            </div>
           </div>
 
-          <div className="grid grid-cols-7 gap-2 h-28 items-end">
-            {days.map((d) => {
-              const raw = chartMetric === "reps" ? d.reps : d.seconds;
-              const pct = raw > 0 ? Math.max(12, Math.round((raw / maxVal) * 100)) : 5;
-              return (
-                <div key={d.key} className="flex flex-col items-center justify-end gap-1.5 h-full">
-                  <div
-                    className={`w-full max-w-[28px] rounded-t-md rounded-b-sm transition-all ${
-                      raw === 0
-                        ? "bg-white/10"
-                        : chartMetric === "reps"
-                        ? "bg-gradient-to-b from-volt to-volt/35"
-                        : "bg-gradient-to-b from-cyanpulse to-cyanpulse/35"
-                    }`}
-                    style={{ height: `${pct}%` }}
-                    title={
-                      chartMetric === "reps"
-                        ? `${d.label}: ${d.reps} reps`
-                        : `${d.label}: ${formatTime(d.seconds)}`
-                    }
-                  />
-                  <span className="text-[11px] font-semibold text-zinc-500">{d.label}</span>
-                </div>
-              );
-            })}
+          <div className="pt-2 relative">
+            {/* Continuous horizontal reference gridlines spanning full chart width */}
+            <div className="absolute inset-x-0 top-2 h-28 flex flex-col justify-between pointer-events-none">
+              <div className="border-t border-dashed border-line" />
+              <div className="border-t border-dashed border-line" />
+              <div className="border-b border-line-strong" />
+            </div>
+
+            <div className="relative z-10 grid grid-cols-7 gap-2 items-end">
+              {days.map((d) => {
+                const raw = isRepsChart ? d.reps : d.seconds;
+                const pct = raw > 0 ? Math.max(10, Math.round((raw / maxVal) * 100)) : 4;
+                const valLabel =
+                  raw === 0
+                    ? ""
+                    : isRepsChart
+                    ? String(d.reps)
+                    : d.seconds >= 60
+                    ? `${Math.round(d.seconds / 60)}m`
+                    : `${d.seconds}s`;
+
+                return (
+                  <div key={d.key} className="flex flex-col items-center gap-2">
+                    <div className="w-full h-28 flex flex-col justify-end items-center">
+                      {valLabel && (
+                        <span
+                          className={`tabular-nums text-[10px] font-extrabold mb-1 leading-none ${
+                            isRepsChart ? "text-active" : "text-amber"
+                          }`}
+                        >
+                          {valLabel}
+                        </span>
+                      )}
+                      <div
+                        className={`w-full max-w-[30px] rounded-t-md rounded-b-none transition-all duration-300 ${
+                          raw === 0
+                            ? "bg-surface-3"
+                            : isRepsChart
+                            ? "bg-active"
+                            : "bg-amber"
+                        }`}
+                        style={{ height: `${pct}%` }}
+                        title={
+                          isRepsChart
+                            ? `${d.label}: ${d.reps} reps`
+                            : `${d.label}: ${formatTime(d.seconds)}`
+                        }
+                      />
+                    </div>
+                    <span
+                      className={`text-[11px] font-bold leading-none ${
+                        d.isToday ? "text-ink" : "text-muted"
+                      }`}
+                    >
+                      {d.label}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -121,7 +186,7 @@ export function HistoryDrawer({ open, onClose, history, onDeleteItem, onClearHis
             type="button"
             disabled={!history.length}
             onClick={() => exportHistoryJSON(history)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold disabled:opacity-35"
+            className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-xs font-extrabold text-ink transition disabled:opacity-35"
           >
             <Download className="w-3.5 h-3.5" />
             <span>JSON</span>
@@ -130,7 +195,7 @@ export function HistoryDrawer({ open, onClose, history, onDeleteItem, onClearHis
             type="button"
             disabled={!history.length}
             onClick={() => exportHistoryCSV(history)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold disabled:opacity-35"
+            className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-xs font-extrabold text-ink transition disabled:opacity-35"
           >
             <Download className="w-3.5 h-3.5" />
             <span>CSV</span>
@@ -141,56 +206,77 @@ export function HistoryDrawer({ open, onClose, history, onDeleteItem, onClearHis
             onClick={() => {
               if (window.confirm("Clear ALL saved workout history?")) onClearHistory();
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-crimson/15 hover:bg-crimson/25 border border-crimson/40 text-crimson text-xs font-semibold ml-auto disabled:opacity-35"
+            className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-crimson/15 hover:bg-crimson border border-crimson/55 text-crimson hover:text-crimson-ink text-xs font-extrabold ml-auto transition disabled:opacity-35"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>Clear All</span>
           </button>
         </div>
 
-        {/* Session Logs */}
-        <div className="flex flex-col gap-2.5">
+        {/* High-Contrast Session Log Cards */}
+        <div className="flex flex-col gap-2.5 pb-4">
           {history.length === 0 ? (
-            <p className="text-sm text-zinc-500 text-center py-8">
-              No workouts logged yet. Complete a real session to track your progress!
-            </p>
+            <div className="panel rounded-2xl p-8 text-center">
+              <p className="text-sm font-bold text-ink">No workouts logged yet.</p>
+              <p className="text-xs text-muted mt-1">
+                Complete a session to track reps, streaks, and weekly volume.
+              </p>
+            </div>
           ) : (
             history.map((h) => {
+              const isReps = h.mode === "reps";
               const dateStr = new Date(h.dateISO).toLocaleString(undefined, {
                 month: "short",
                 day: "numeric",
                 hour: "2-digit",
                 minute: "2-digit",
               });
-              const metric = h.mode === "reps" ? `${h.totalReps} reps` : formatTime(h.durationSeconds);
+              const metric = isReps ? `${h.totalReps}` : formatTime(h.durationSeconds);
               return (
-                <div
+                <article
                   key={h.id}
-                  className="bg-white/[0.03] border border-white/10 rounded-xl px-3.5 py-3 flex items-center justify-between gap-2.5"
+                  className={`panel rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3 border-l-4 ${
+                    isReps ? "border-l-active" : "border-l-amber"
+                  }`}
                 >
                   <div className="min-w-0">
-                    <div className="font-bold text-sm truncate">{h.exercise}</div>
-                    <div className="text-xs text-zinc-400 mt-0.5 truncate">
-                      {dateStr} &bull; {h.setsCompleted}/{h.targetSets} sets &bull; {formatTime(h.durationSeconds)}
+                    <div className="font-display font-bold text-base text-ink truncate">
+                      {h.exercise}
+                    </div>
+                    <div className="tabular-nums text-xs font-medium text-muted mt-1 truncate">
+                      {dateStr} &bull; {h.setsCompleted}/{h.targetSets} sets &bull;{" "}
+                      {formatTime(h.durationSeconds)}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2.5 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0">
                     <div className="text-right">
-                      <div className={`font-extrabold text-sm ${h.mode === "reps" ? "text-volt" : "text-cyanpulse"}`}>
+                      <div
+                        className={`tabular-nums font-extrabold text-xl leading-none ${
+                          isReps ? "text-active" : "text-amber"
+                        }`}
+                      >
                         {metric}
+                        {isReps && (
+                          <span className="text-[10px] font-bold tracking-wider uppercase text-muted ml-1">
+                            reps
+                          </span>
+                        )}
                       </div>
-                      <div className="text-[11px] text-zinc-400">~{h.estimatedCalories} kcal</div>
+                      <div className="tabular-nums text-[11px] font-semibold text-muted mt-1">
+                        ~{h.estimatedCalories} kcal
+                      </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => onDeleteItem(h.id)}
-                      className="p-1.5 rounded-lg text-zinc-500 hover:text-crimson hover:bg-crimson/15 transition"
+                      className="w-9 h-9 grid place-items-center rounded-xl text-muted hover:text-crimson hover:bg-crimson/15 transition"
                       title="Delete session"
+                      aria-label={`Delete ${h.exercise} session`}
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
-                </div>
+                </article>
               );
             })
           )}

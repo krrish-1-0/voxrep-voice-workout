@@ -1,99 +1,136 @@
-import { X, Mic } from "lucide-react";
+import { X, Mic, Shield } from "lucide-react";
+
+function TriggerChip({ children, tone = "active" }) {
+  const cls =
+    tone === "amber"
+      ? "bg-amber/15 border-amber/35 text-amber"
+      : "bg-active/15 border-active/35 text-active";
+  return (
+    <code className={`inline-block font-mono text-xs font-bold px-2 py-0.5 rounded-md border ${cls}`}>
+      {children}
+    </code>
+  );
+}
 
 export function CheatSheetModal({ open, onClose }) {
   if (!open) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="glass-card rounded-2xl w-full max-w-2xl p-5 sm:p-6 flex flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <h3 className="font-display text-xl font-bold inline-flex items-center gap-2">
-            <Mic className="w-5 h-5 text-volt" />
-            <span>Hands-Free Voice &amp; Pacer Guide</span>
+      <div className="panel border-line-strong rounded-2xl w-full max-w-2xl p-5 sm:p-6 flex flex-col gap-5 animate-fade-in">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="font-display text-2xl font-bold tracking-tight inline-flex items-center gap-2.5 text-ink">
+            <span className="w-9 h-9 rounded-xl bg-active text-active-ink grid place-items-center shrink-0">
+              <Mic className="w-5 h-5 stroke-[2.5]" />
+            </span>
+            <span>Voice &amp; Pacer Guide</span>
           </h3>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-zinc-400 hover:text-zinc-100"
+            className="w-9 h-9 grid place-items-center rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-ink transition"
             aria-label="Close"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-          <div>
-            <h4 className="font-display text-sm font-bold text-volt mb-1">
-              Rep Counting Triggers (+1 Rep)
-            </h4>
-            <p className="text-xs text-zinc-400 mb-3">
-              Protected by 450ms debounce + <strong>Echo Shield</strong> so spoken feedback never double-counts.
-            </p>
-            <ul className="flex flex-col gap-2 text-xs sm:text-sm text-zinc-300">
-              <li>
-                <code className="bg-white/10 px-1.5 py-0.5 rounded font-mono">"Count"</code> /{" "}
-                <code className="bg-white/10 px-1.5 py-0.5 rounded font-mono">"One"</code> /{" "}
-                <code className="bg-white/10 px-1.5 py-0.5 rounded font-mono">"Plus one"</code>
-              </li>
-              <li>
-                <code className="bg-white/10 px-1.5 py-0.5 rounded font-mono">"Rep"</code> /{" "}
-                <code className="bg-white/10 px-1.5 py-0.5 rounded font-mono">"Up"</code> /{" "}
-                <code className="bg-white/10 px-1.5 py-0.5 rounded font-mono">"Next"</code> /{" "}
-                <code className="bg-white/10 px-1.5 py-0.5 rounded font-mono">"Done"</code>
-              </li>
-              <li>
-                Any English or Hindi number:{" "}
-                <code className="bg-white/10 px-1.5 py-0.5 rounded font-mono">"1"</code>,{" "}
-                <code className="bg-white/10 px-1.5 py-0.5 rounded font-mono">"ek"</code>,{" "}
-                <code className="bg-white/10 px-1.5 py-0.5 rounded font-mono">"do"</code>,{" "}
-                <code className="bg-white/10 px-1.5 py-0.5 rounded font-mono">"teen"</code>
-              </li>
-            </ul>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="bg-surface-2 border border-line rounded-2xl p-4 flex flex-col gap-3">
+            <div>
+              <h4 className="font-display text-sm font-bold tracking-wider uppercase text-active">
+                Rep Triggers (+1 Rep)
+              </h4>
+              <p className="text-xs text-muted mt-1">
+                450ms debounce + <strong className="text-ink">Echo Shield</strong> prevents double counts.
+              </p>
+            </div>
+            <div className="flex flex-col gap-2.5 text-xs sm:text-sm text-ink">
+              <div className="flex flex-wrap gap-1.5">
+                <TriggerChip>Count</TriggerChip>
+                <TriggerChip>One</TriggerChip>
+                <TriggerChip>Plus one</TriggerChip>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <TriggerChip>Rep</TriggerChip>
+                <TriggerChip>Up</TriggerChip>
+                <TriggerChip>Next</TriggerChip>
+                <TriggerChip>Done</TriggerChip>
+              </div>
+              <div>
+                <span className="text-xs text-muted block mb-1.5 font-semibold">
+                  English &amp; Hindi numbers:
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  <TriggerChip>1..10</TriggerChip>
+                  <TriggerChip>ek</TriggerChip>
+                  <TriggerChip>do</TriggerChip>
+                  <TriggerChip>teen</TriggerChip>
+                  <TriggerChip>char</TriggerChip>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <div>
-            <h4 className="font-display text-sm font-bold text-cyanpulse mb-2">
-              Workout &amp; Timer Commands
+          <div className="bg-surface-2 border border-line rounded-2xl p-4 flex flex-col gap-3">
+            <h4 className="font-display text-sm font-bold tracking-wider uppercase text-amber">
+              Workout Commands
             </h4>
-            <ul className="flex flex-col gap-2 text-xs sm:text-sm text-zinc-300">
-              <li>
-                <code className="bg-white/10 px-1.5 py-0.5 rounded font-mono">"Start"</code> /{" "}
-                <code className="bg-white/10 px-1.5 py-0.5 rounded font-mono">"Resume"</code> &rarr; Start/Resume
+            <ul className="flex flex-col gap-2 text-xs sm:text-sm text-muted">
+              <li className="flex items-center justify-between gap-2">
+                <span className="flex gap-1.5">
+                  <TriggerChip tone="amber">Start</TriggerChip>
+                  <TriggerChip tone="amber">Resume</TriggerChip>
+                </span>
+                <span className="font-semibold text-ink">Go / Resume</span>
               </li>
-              <li>
-                <code className="bg-white/10 px-1.5 py-0.5 rounded font-mono">"Pause"</code> /{" "}
-                <code className="bg-white/10 px-1.5 py-0.5 rounded font-mono">"Hold"</code> /{" "}
-                <code className="bg-white/10 px-1.5 py-0.5 rounded font-mono">"Wait"</code> &rarr; Pause
+              <li className="flex items-center justify-between gap-2">
+                <span className="flex gap-1.5">
+                  <TriggerChip tone="amber">Pause</TriggerChip>
+                  <TriggerChip tone="amber">Hold</TriggerChip>
+                </span>
+                <span className="font-semibold text-ink">Pause</span>
               </li>
-              <li>
-                <code className="bg-white/10 px-1.5 py-0.5 rounded font-mono">"Rest"</code> /{" "}
-                <code className="bg-white/10 px-1.5 py-0.5 rounded font-mono">"Next set"</code> &rarr; Done set / Skip rest
+              <li className="flex items-center justify-between gap-2">
+                <span className="flex gap-1.5">
+                  <TriggerChip tone="amber">Rest</TriggerChip>
+                  <TriggerChip tone="amber">Next set</TriggerChip>
+                </span>
+                <span className="font-semibold text-ink">Done / Skip</span>
               </li>
-              <li>
-                <code className="bg-white/10 px-1.5 py-0.5 rounded font-mono">"Add time"</code> /{" "}
-                <code className="bg-white/10 px-1.5 py-0.5 rounded font-mono">"Plus ten"</code> &rarr; +10s
+              <li className="flex items-center justify-between gap-2">
+                <TriggerChip tone="amber">Add time</TriggerChip>
+                <span className="font-semibold text-ink">+10 seconds</span>
               </li>
-              <li>
-                <code className="bg-white/10 px-1.5 py-0.5 rounded font-mono">"Reset"</code> &rarr; Reset current set
+              <li className="flex items-center justify-between gap-2">
+                <TriggerChip tone="amber">Reset</TriggerChip>
+                <span className="font-semibold text-ink">Reset set</span>
               </li>
-              <li>
-                <code className="bg-white/10 px-1.5 py-0.5 rounded font-mono">"Finish"</code> /{" "}
-                <code className="bg-white/10 px-1.5 py-0.5 rounded font-mono">"Save"</code> &rarr; End &amp; save
+              <li className="flex items-center justify-between gap-2">
+                <span className="flex gap-1.5">
+                  <TriggerChip tone="amber">Finish</TriggerChip>
+                  <TriggerChip tone="amber">Save</TriggerChip>
+                </span>
+                <span className="font-semibold text-ink">End &amp; save</span>
               </li>
             </ul>
           </div>
         </div>
 
-        <div className="rounded-xl bg-white/[0.04] border border-white/10 px-3.5 py-2.5 text-xs text-zinc-300">
-          <strong className="text-volt">Noisy gym or mic unsupported?</strong> Turn on the built-in{" "}
-          <strong>Auto-Pacer</strong> (<code className="font-mono">1.5s – 4s</code>) inside any rep workout for guaranteed hands-free counting offline!
+        <div className="rounded-xl bg-amber/10 border border-amber/35 px-4 py-3 text-xs sm:text-sm text-ink flex items-start gap-2.5">
+          <Shield className="w-4 h-4 text-amber shrink-0 mt-0.5" />
+          <span>
+            <strong className="text-amber">Noisy gym or mic unavailable?</strong> Enable the built-in{" "}
+            <strong className="font-mono">Auto-Pacer (1.5s–4s)</strong> inside any rep workout for
+            100% offline hands-free pacing.
+          </span>
         </div>
       </div>
     </div>

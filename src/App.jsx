@@ -22,7 +22,16 @@ import { CheatSheetModal } from "./components/CheatSheetModal";
 import { SummaryModal } from "./components/SummaryModal";
 import { HistoryDrawer } from "./components/HistoryDrawer";
 
+const STORAGE_THEME_KEY = "voxrep_theme_v1";
+
 export default function App() {
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem(STORAGE_THEME_KEY) === "light" ? "light" : "dark";
+    } catch {
+      return "dark";
+    }
+  });
   const [audioMode, setAudioMode] = useState(
     () => localStorage.getItem(STORAGE_AUDIO_MODE_KEY) || "voice_beep"
   );
@@ -51,6 +60,25 @@ export default function App() {
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [summaryData, setSummaryData] = useState(null);
+
+  // Apply theme class & meta theme-color
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === "light") {
+      root.classList.remove("dark");
+      root.classList.add("light");
+    } else {
+      root.classList.add("dark");
+      root.classList.remove("light");
+    }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", theme === "light" ? "#f4f4f6" : "#09090b");
+    try {
+      localStorage.setItem(STORAGE_THEME_KEY, theme);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [theme]);
 
   const stateRef = useRef({});
   stateRef.current = {
@@ -188,7 +216,7 @@ export default function App() {
     }
   }, []);
 
-  // FIX: Properly subtract currentReps from totalRepsCompleted so Reset Set leaves NO ghost reps!
+  // Properly subtract currentReps from totalRepsCompleted so Reset Set leaves NO ghost reps
   const handleResetSet = useCallback(() => {
     const s = stateRef.current;
     if (!s.exercise) return;
@@ -314,7 +342,6 @@ export default function App() {
       if (!s.exercise) return;
       const now = Date.now();
 
-      // Update elapsed seconds accurately without drift
       const deltaSec = Math.floor((now - lastTickMsRef.current) / 1000);
       if (deltaSec >= 1) {
         lastTickMsRef.current += deltaSec * 1000;
@@ -351,7 +378,7 @@ export default function App() {
     return () => clearInterval(id);
   }, [status, advanceToNextSet, completeCurrentSet]);
 
-  // Built-in Auto-Pacer Metronome (works 100% hands-free even without mic!)
+  // Built-in Auto-Pacer Metronome (works 100% hands-free even without mic)
   useEffect(() => {
     if (pacerSec <= 0 || status !== "active" || exercise?.mode !== "reps") return;
     const id = setInterval(() => {
@@ -383,31 +410,22 @@ export default function App() {
     setStatus("idle");
   }
 
+  const toggleMic = useCallback(() => {
+    audioEngine.ensureContext();
+    if (voice.isListening) voice.stopListening();
+    else voice.startListening();
+  }, [voice]);
+
   const allExercises = useMemo(() => [...DEFAULT_PRESETS, ...customExercises], [customExercises]);
   const stats = useMemo(() => computeStats(history), [history]);
 
-  const ambientClass =
-    status === "resting"
-      ? "from-cyanpulse/15"
-      : status === "paused"
-      ? "from-amberpulse/10"
-      : "from-volt/10";
-
   return (
-    <div className="min-h-[100dvh] text-zinc-50 relative overflow-x-hidden">
-      <div
-        className={`fixed inset-x-0 top-0 h-[440px] pointer-events-none bg-gradient-to-b ${ambientClass} to-transparent transition-colors duration-500`}
-      />
-
-      <div className="relative z-10 max-w-6xl mx-auto px-3 sm:px-5 pt-3 sm:pt-5 safe-pb flex flex-col gap-3.5 sm:gap-4.5">
+    <div className="min-h-[100dvh] bg-canvas text-ink">
+      <div className="max-w-6xl mx-auto px-3 sm:px-5 pt-3 sm:pt-5 safe-pb flex flex-col gap-3.5 sm:gap-5">
         <Header
           isListening={voice.isListening}
           micBlocked={voice.micBlocked}
-          onToggleMic={() => {
-            audioEngine.ensureContext();
-            if (voice.isListening) voice.stopListening();
-            else voice.startListening();
-          }}
+          onToggleMic={toggleMic}
           voiceLang={voiceLang}
           onChangeVoiceLang={(code) => {
             setVoiceLang(code);
@@ -421,6 +439,8 @@ export default function App() {
             localStorage.setItem(STORAGE_AUDIO_MODE_KEY, next);
             if (next !== "mute") audioEngine.playTick(next);
           }}
+          theme={theme}
+          onToggleTheme={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
           onOpenCheatSheet={() => setCheatSheetOpen(true)}
           onOpenHistory={() => setHistoryOpen(true)}
           historyCount={history.length}
@@ -429,13 +449,15 @@ export default function App() {
         {voice.micAlert && (
           <div
             role="alert"
-            className="rounded-2xl bg-crimson/15 border border-crimson/40 p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3"
+            className="rounded-2xl bg-crimson/10 border border-crimson/50 p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3"
           >
             <div className="flex items-start gap-3">
-              <AlertTriangle className="w-5 h-5 text-crimson shrink-0 mt-0.5" />
+              <div className="w-9 h-9 rounded-xl bg-crimson/20 text-crimson grid place-items-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
               <div>
-                <strong className="text-sm font-bold text-zinc-100">{voice.micAlert.title}</strong>
-                <p className="text-xs sm:text-sm text-zinc-300 mt-0.5">{voice.micAlert.message}</p>
+                <strong className="text-sm font-bold text-ink">{voice.micAlert.title}</strong>
+                <p className="text-xs sm:text-sm text-muted mt-0.5">{voice.micAlert.message}</p>
               </div>
             </div>
             <div className="flex gap-2">
@@ -445,14 +467,14 @@ export default function App() {
                   audioEngine.ensureContext();
                   voice.startListening();
                 }}
-                className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold"
+                className="min-h-[40px] px-3.5 py-2 rounded-xl bg-crimson text-crimson-ink text-xs font-extrabold tracking-wide hover:opacity-90 active:scale-95 transition"
               >
                 Retry Mic
               </button>
               <button
                 type="button"
                 onClick={voice.dismissMicAlert}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold text-zinc-400 hover:text-zinc-200"
+                className="min-h-[40px] px-3 py-2 rounded-xl border border-line text-xs font-semibold text-muted hover:text-ink hover:bg-surface-2 transition"
               >
                 Dismiss
               </button>
@@ -460,7 +482,7 @@ export default function App() {
           </div>
         )}
 
-        <KpiStrip stats={stats} />
+        {!exercise && <KpiStrip stats={stats} />}
 
         <main>
           {!exercise ? (
@@ -493,6 +515,8 @@ export default function App() {
               completedSetsData={completedSetsData}
               bumpKey={bumpKey}
               isListening={voice.isListening}
+              micBlocked={voice.micBlocked}
+              onToggleMic={toggleMic}
               echoShieldActive={voice.echoShieldActive}
               micBars={voice.micBars}
               micVolume={voice.micVolume}
