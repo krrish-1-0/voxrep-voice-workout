@@ -4,7 +4,7 @@ import { Plus, Trash2, Pencil, ArrowUpRight, Repeat, Timer } from "lucide-react"
 const FILTERS = [
   { id: "all", label: "All" },
   { id: "reps", label: "Reps" },
-  { id: "timer", label: "Timer / HIIT" },
+  { id: "timer", label: "Timed" },
   { id: "custom", label: "Custom" },
 ];
 
@@ -32,28 +32,36 @@ export function PresetLauncher({ exercises, onSelect, onOpenCustom, onEditCustom
 
   return (
     <section className="animate-fade-in">
-      <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
+      {/* Header Row */}
+      <div className="flex flex-wrap items-end justify-between gap-4 mb-5">
         <div>
-          <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-ink">
-            Select Workout
+          <span className="text-[11px] font-mono font-bold tracking-[0.2em] uppercase text-active">
+            Training Library
+          </span>
+          <h2 className="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-ink leading-[0.95] mt-1 uppercase">
+            Select Session
           </h2>
-          <p className="text-sm text-muted mt-0.5">
-            Hands-free via <strong className="text-ink">Voice</strong>,{" "}
+          <p className="text-sm text-muted mt-1.5">
+            Count hands-free via <strong className="text-ink">Voice</strong>,{" "}
             <strong className="text-ink">Auto-Pacer</strong>, or <strong className="text-ink">Tap</strong>.
           </p>
         </div>
         <button
           type="button"
           onClick={onOpenCustom}
-          className="min-h-[48px] inline-flex items-center gap-2 px-5 rounded-xl bg-active text-active-ink font-extrabold text-sm tracking-wide hover:brightness-105 active:scale-95 transition"
+          className="min-h-[46px] inline-flex items-center gap-2 px-5 rounded-xl bg-ink text-canvas font-mono font-bold text-xs uppercase tracking-wider hover:opacity-90 active:scale-95 transition"
         >
-          <Plus className="w-5 h-5 stroke-[2.75]" />
+          <Plus className="w-4 h-4 stroke-[2.75]" />
           <span>New Exercise</span>
         </button>
       </div>
 
-      {/* Category Filter Pills */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-4" role="tablist" aria-label="Filter exercises">
+      {/* Category Filter Strip */}
+      <div
+        className="flex items-center gap-2 overflow-x-auto pb-4 mb-1 border-b border-line"
+        role="tablist"
+        aria-label="Filter exercises"
+      >
         {FILTERS.map((f) => {
           const active = filter === f.id;
           return (
@@ -63,16 +71,16 @@ export function PresetLauncher({ exercises, onSelect, onOpenCustom, onEditCustom
               role="tab"
               aria-selected={active}
               onClick={() => setFilter(f.id)}
-              className={`shrink-0 min-h-[40px] inline-flex items-center gap-2 px-4 rounded-xl text-xs font-extrabold tracking-wide uppercase border transition active:scale-95 ${
+              className={`shrink-0 min-h-[38px] inline-flex items-center gap-2 px-3.5 rounded-lg text-xs font-mono font-bold tracking-wider uppercase border transition active:scale-95 ${
                 active
-                  ? "bg-ink text-canvas border-ink"
+                  ? "bg-active text-active-ink border-active"
                   : "bg-surface text-muted border-line hover:text-ink hover:bg-surface-2"
               }`}
             >
               <span>{f.label}</span>
               <span
-                className={`tabular-nums text-[11px] px-1.5 py-0.5 rounded-md leading-none ${
-                  active ? "bg-canvas/20 text-canvas" : "bg-surface-3 text-muted"
+                className={`tabular-nums text-[11px] px-1.5 py-0.5 rounded leading-none ${
+                  active ? "bg-active-ink/15 text-active-ink" : "bg-surface-3 text-muted"
                 }`}
               >
                 {counts[f.id]}
@@ -83,16 +91,19 @@ export function PresetLauncher({ exercises, onSelect, onOpenCustom, onEditCustom
       </div>
 
       {visible.length === 0 ? (
-        <div className="panel rounded-2xl p-10 text-center">
-          <p className="text-base font-semibold text-ink">No exercises in this category yet.</p>
-          <p className="text-sm text-muted mt-1">
-            Tap <strong className="text-active">New Exercise</strong> to create a custom rep or timer routine.
+        <div className="panel rounded-2xl p-12 text-center mt-5">
+          <p className="font-display text-2xl font-bold uppercase tracking-wide text-ink">
+            No routines in this filter
+          </p>
+          <p className="text-sm text-muted mt-1.5">
+            Tap <strong className="text-ink">New Exercise</strong> to create a custom rep or timed set.
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-3.5">
-          {visible.map((item) => {
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-3.5 mt-5">
+          {visible.map((item, idx) => {
             const isReps = item.mode === "reps";
+            const indexLabel = String(idx + 1).padStart(2, "0");
             return (
               <article
                 key={item.id}
@@ -105,21 +116,31 @@ export function PresetLauncher({ exercises, onSelect, onOpenCustom, onEditCustom
                     onSelect(item);
                   }
                 }}
-                className={`group panel rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4 cursor-pointer hover:bg-surface-2 active:scale-[0.985] transition border-l-4 ${
-                  isReps
-                    ? "border-l-active hover:border-line-strong hover:border-l-active"
-                    : "border-l-amber hover:border-line-strong hover:border-l-amber"
+                className={`group panel rounded-2xl p-5 flex flex-col justify-between gap-5 cursor-pointer hover:bg-surface-2 hover:-translate-y-0.5 active:scale-[0.985] transition-all duration-150 relative overflow-hidden ${
+                  isReps ? "hover:border-active/70" : "hover:border-amber/70"
                 }`}
               >
+                {/* Thin top accent bar */}
+                <span
+                  className={`absolute top-0 left-0 right-0 h-[3px] ${
+                    isReps ? "bg-active" : "bg-amber"
+                  }`}
+                />
+
                 <div className="flex flex-col gap-3">
                   <div className="flex items-start justify-between gap-2">
-                    <span
-                      className={`text-xs font-extrabold tracking-[0.14em] uppercase px-2 py-1 rounded-md ${
-                        isReps ? "bg-active/15 text-active" : "bg-amber/15 text-amber"
-                      }`}
-                    >
-                      {isReps ? "Rep Counter" : "Timer"}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-xs font-bold text-dim tabular-nums">
+                        {indexLabel}
+                      </span>
+                      <span
+                        className={`text-[11px] font-mono font-bold tracking-[0.12em] uppercase px-2 py-0.5 rounded-md ${
+                          isReps ? "bg-active/15 text-active" : "bg-amber/15 text-amber"
+                        }`}
+                      >
+                        {isReps ? "Reps" : "Timed"}
+                      </span>
+                    </div>
                     {item.isCustom && (
                       <div className="flex items-center gap-1">
                         <button
@@ -153,18 +174,18 @@ export function PresetLauncher({ exercises, onSelect, onOpenCustom, onEditCustom
                   </div>
 
                   <div>
-                    <h3 className="font-display text-xl font-bold text-ink leading-tight">
+                    <h3 className="font-display text-2xl sm:text-[26px] font-extrabold text-ink leading-[1.02] tracking-tight uppercase">
                       {item.name}
                     </h3>
-                    <div className="flex items-baseline gap-1.5 mt-2">
+                    <div className="flex items-baseline gap-2 mt-2.5">
                       <span
-                        className={`tabular-nums text-3xl font-extrabold leading-none tracking-tight ${
+                        className={`font-display tabular-nums text-5xl font-extrabold leading-none tracking-tight ${
                           isReps ? "text-active" : "text-amber"
                         }`}
                       >
                         {item.target}
                       </span>
-                      <span className="text-xs font-bold tracking-wider uppercase text-muted">
+                      <span className="text-[11px] font-mono font-bold tracking-[0.12em] uppercase text-muted">
                         {isReps ? "reps / set" : "sec work"}
                       </span>
                     </div>
@@ -172,7 +193,7 @@ export function PresetLauncher({ exercises, onSelect, onOpenCustom, onEditCustom
                 </div>
 
                 <div className="flex flex-col gap-3">
-                  <div className="flex items-center gap-4 text-xs font-semibold text-muted tabular-nums">
+                  <div className="flex items-center gap-4 text-xs font-mono font-semibold text-muted tabular-nums">
                     <span className="inline-flex items-center gap-1.5">
                       <Repeat className="w-3.5 h-3.5 text-dim" />
                       {item.sets} sets
@@ -183,9 +204,9 @@ export function PresetLauncher({ exercises, onSelect, onOpenCustom, onEditCustom
                     </span>
                   </div>
 
-                  <div className="pt-3 border-t border-line flex items-center justify-between text-xs font-extrabold tracking-wide uppercase text-ink">
+                  <div className="pt-3 border-t border-line flex items-center justify-between text-xs font-mono font-bold tracking-wider uppercase text-ink">
                     <span className={isReps ? "group-hover:text-active transition" : "group-hover:text-amber transition"}>
-                      Start
+                      Begin Session
                     </span>
                     <ArrowUpRight
                       className={`w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${

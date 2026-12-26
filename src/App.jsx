@@ -72,7 +72,7 @@ export default function App() {
       root.classList.remove("light");
     }
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", theme === "light" ? "#f4f4f6" : "#09090b");
+    if (meta) meta.setAttribute("content", theme === "light" ? "#f6f5f1" : "#0d0e11");
     try {
       localStorage.setItem(STORAGE_THEME_KEY, theme);
     } catch {

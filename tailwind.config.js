@@ -15,7 +15,7 @@ export default {
         muted: "rgb(var(--rgb-muted) / <alpha-value>)",
         dim: "rgb(var(--rgb-dim) / <alpha-value>)",
 
-        // Strictly semantic kinetic workout accents
+        // Strictly semantic athletic studio accents
         active: "rgb(var(--rgb-active) / <alpha-value>)",
         "active-ink": "rgb(var(--rgb-active-ink) / <alpha-value>)",
         amber: "rgb(var(--rgb-amber) / <alpha-value>)",
@@ -24,13 +24,13 @@ export default {
         "crimson-ink": "rgb(var(--rgb-crimson-ink) / <alpha-value>)",
 
         // Back-compat aliases mapped onto semantic tokens
-        obsidian: "#09090b",
+        obsidian: "#0d0e11",
         volt: "rgb(var(--rgb-active) / <alpha-value>)",
         amberpulse: "rgb(var(--rgb-amber) / <alpha-value>)",
       },
       fontFamily: {
         sans: ["Inter", "system-ui", "-apple-system", "sans-serif"],
-        display: ["Space Grotesk", "Inter", "system-ui", "sans-serif"],
+        display: ["Barlow Condensed", "Inter", "system-ui", "sans-serif"],
         mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "monospace"],
       },
     },

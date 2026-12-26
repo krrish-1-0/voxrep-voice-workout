@@ -5,62 +5,66 @@
 :root,
 html.dark {
   color-scheme: dark;
-  --rgb-canvas: 9 9 11;        /* #09090b true deep obsidian */
-  --rgb-surface: 18 18 21;     /* #121215 matte panel */
-  --rgb-surface-2: 26 26 31;   /* #1a1a1f hover surface */
-  --rgb-surface-3: 36 36 43;   /* #24242b track / pressed */
-  --rgb-line: 39 39 45;        /* #27272d crisp seam */
-  --rgb-line-strong: 63 63 72; /* #3f3f48 active border */
-  --rgb-ink: 250 250 250;      /* #fafafa WCAG AAA primary ink */
-  --rgb-muted: 161 161 170;    /* #a1a1aa clear muted gray */
-  --rgb-dim: 154 164 178;      /* #71717a subtle structural labels */
+  --rgb-canvas: 13 14 17;      /* #0d0e11 matte studio graphite */
+  --rgb-surface: 20 22 27;     /* #14161b elevated slate panel */
+  --rgb-surface-2: 28 31 38;   /* #1c1f26 hover surface */
+  --rgb-surface-3: 37 41 50;   /* #252932 pressed / track */
+  --rgb-line: 40 44 54;        /* #282c36 architectural hairline */
+  --rgb-line-strong: 68 74 90; /* #444a5a active border */
+  --rgb-ink: 245 244 240;      /* #f5f4f0 warm athletic off-white */
+  --rgb-muted: 163 168 180;    /* #a3a8b4 crisp readable gray */
+  --rgb-dim: 120 126 140;      /* #787e8c subtle structural labels */
 
-  /* Semantic workout accents */
-  --rgb-active: 50 215 75;     /* #32d74b electric lime/green */
-  --rgb-active-ink: 5 22 8;    /* ultra-crisp dark text on green */
-  --rgb-amber: 255 159 10;     /* #ff9f0a safety amber */
-  --rgb-amber-ink: 24 14 0;    /* dark text on amber */
-  --rgb-crimson: 255 69 58;    /* #ff453a crimson alert/stop/reset */
+  /* Signature Athletic Studio Accents: Electric Volt & Signal Orange */
+  --rgb-active: 212 255 50;    /* #d4ff32 kinetic volt */
+  --rgb-active-ink: 13 14 17;  /* ultra-crisp dark ink on volt */
+  --rgb-amber: 255 106 43;     /* #ff6a2b signal orange (rest / timer) */
+  --rgb-amber-ink: 13 14 17;   /* crisp dark ink on signal orange */
+  --rgb-crimson: 255 66 66;    /* #ff4242 coral-red (stop / reset) */
   --rgb-crimson-ink: 255 255 255;
 
-  --hex-active: #32d74b;
-  --hex-amber: #ff9f0a;
-  --hex-crimson: #ff453a;
-  --hex-track: #24242b;
-  --hex-tick: #32323a;
+  --hex-active: #d4ff32;
+  --hex-amber: #ff6a2b;
+  --hex-crimson: #ff4242;
+  --hex-track: #252932;
+  --hex-tick: #363c49;
+  --grid-dot: rgba(245, 244, 240, 0.045);
 }
 
 html.light {
   color-scheme: light;
-  --rgb-canvas: 244 244 246;   /* #f4f4f6 bright gym daylight */
-  --rgb-surface: 255 255 255;  /* #ffffff crisp white card */
-  --rgb-surface-2: 236 236 240;/* #ececf0 hover */
-  --rgb-surface-3: 222 222 228;/* #dedee4 track / pressed */
-  --rgb-line: 212 212 220;     /* #d4d4dc crisp hairline */
-  --rgb-line-strong: 161 161 170;
-  --rgb-ink: 9 9 11;           /* #09090b max contrast ink */
-  --rgb-muted: 82 82 91;       /* #52525b crisp readable muted */
-  --rgb-dim: 75 85 99;      /* #71717a subtle labels */
+  --rgb-canvas: 246 245 241;   /* #f6f5f1 warm studio chalk */
+  --rgb-surface: 255 255 255;  /* #ffffff crisp architectural card */
+  --rgb-surface-2: 238 236 230;/* #eeece6 subtle warm hover */
+  --rgb-surface-3: 226 223 216;/* #e2dfd8 track / pressed */
+  --rgb-line: 218 214 205;     /* #dad6cd hairline */
+  --rgb-line-strong: 162 157 146;
+  --rgb-ink: 17 18 21;         /* #111215 deep charcoal */
+  --rgb-muted: 84 88 98;       /* #545862 crisp readable muted */
+  --rgb-dim: 112 116 128;      /* #707480 labels */
 
-  /* High-contrast daylight-safe semantic accents */
-  --rgb-active: 22 163 74;     /* #16a34a punchy gym green */
+  /* High-contrast daylight-safe athletic accents */
+  --rgb-active: 22 101 52;     /* #166534 deep track green */
   --rgb-active-ink: 255 255 255;
-  --rgb-amber: 217 119 6;      /* #d97706 safety amber */
+  --rgb-amber: 234 88 12;      /* #ea580c burnt signal orange */
   --rgb-amber-ink: 255 255 255;
   --rgb-crimson: 220 38 38;    /* #dc2626 crisp crimson */
   --rgb-crimson-ink: 255 255 255;
 
-  --hex-active: #16a34a;
-  --hex-amber: #d97706;
+  --hex-active: #166534;
+  --hex-amber: #ea580c;
   --hex-crimson: #dc2626;
-  --hex-track: #e4e4e9;
-  --hex-tick: #c8c8d2;
+  --hex-track: #e6e3dc;
+  --hex-tick: #cbc7bd;
+  --grid-dot: rgba(17, 18, 21, 0.055);
 }
 
 @layer base {
   html,
   body {
     background-color: rgb(var(--rgb-canvas));
+    background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+    background-size: 20px 20px;
     color: rgb(var(--rgb-ink));
     font-family: "Inter", system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
@@ -82,7 +86,6 @@ html.light {
 .tabular-nums {
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1, "zero" 1;
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 .panel {
@@ -91,15 +94,15 @@ html.light {
 }
 
 .safe-pb {
-  padding-bottom: calc(28px + env(safe-area-inset-bottom));
+  padding-bottom: calc(32px + env(safe-area-inset-bottom));
 }
 
 @keyframes repPop {
   0% {
-    transform: scale(0.9);
+    transform: scale(0.88);
   }
   45% {
-    transform: scale(1.06);
+    transform: scale(1.07);
   }
   100% {
     transform: scale(1);
@@ -109,7 +112,7 @@ html.light {
 @keyframes stageIn {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -122,7 +125,7 @@ html.light {
     opacity: 1;
   }
   50% {
-    opacity: 0.45;
+    opacity: 0.4;
   }
 }
 
@@ -131,14 +134,13 @@ html.light {
 }
 
 .animate-fade-in {
-  animation: stageIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: stageIn 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .animate-pacer-pulse {
   animation: pacerPulse 1s ease-in-out infinite;
 }
 
-/* Remove number input spinners */
 input[type="number"]::-webkit-inner-spin-button,
 input[type="number"]::-webkit-outer-spin-button {
   -webkit-appearance: none;
@@ -148,7 +150,6 @@ input[type="number"] {
   -moz-appearance: textfield;
 }
 
-/* Clean custom scrollbar for history drawer */
 .kinetic-scroll::-webkit-scrollbar {
   width: 6px;
 }

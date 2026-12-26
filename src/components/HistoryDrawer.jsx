@@ -56,10 +56,13 @@ export function HistoryDrawer({ open, onClose, history, onDeleteItem, onClearHis
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="font-display text-2xl font-bold tracking-tight text-ink leading-none">
+            <span className="text-[11px] font-mono font-bold tracking-[0.18em] uppercase text-active">
+              Analytics
+            </span>
+            <h3 className="font-display text-3xl font-extrabold uppercase tracking-tight text-ink leading-none mt-0.5">
               Workout Log
             </h3>
-            <p className="text-xs font-semibold text-muted mt-1 tabular-nums">
+            <p className="text-xs font-mono font-semibold text-muted mt-1 tabular-nums">
               {weeklySessions} {weeklySessions === 1 ? "session" : "sessions"} in last 7 days
             </p>
           </div>
@@ -80,10 +83,8 @@ export function HistoryDrawer({ open, onClose, history, onDeleteItem, onClearHis
               <button
                 type="button"
                 onClick={() => setChartMetric("reps")}
-                className={`min-h-[32px] px-3 rounded-lg text-xs font-extrabold tracking-wide uppercase transition ${
-                  isRepsChart
-                    ? "bg-active text-active-ink"
-                    : "text-muted hover:text-ink"
+                className={`min-h-[32px] px-3 rounded-lg text-[11px] font-mono font-bold tracking-wider uppercase transition ${
+                  isRepsChart ? "bg-active text-active-ink" : "text-muted hover:text-ink"
                 }`}
               >
                 Reps
@@ -91,10 +92,8 @@ export function HistoryDrawer({ open, onClose, history, onDeleteItem, onClearHis
               <button
                 type="button"
                 onClick={() => setChartMetric("minutes")}
-                className={`min-h-[32px] px-3 rounded-lg text-xs font-extrabold tracking-wide uppercase transition ${
-                  !isRepsChart
-                    ? "bg-amber text-amber-ink"
-                    : "text-muted hover:text-ink"
+                className={`min-h-[32px] px-3 rounded-lg text-[11px] font-mono font-bold tracking-wider uppercase transition ${
+                  !isRepsChart ? "bg-amber text-amber-ink" : "text-muted hover:text-ink"
                 }`}
               >
                 Time
@@ -103,7 +102,7 @@ export function HistoryDrawer({ open, onClose, history, onDeleteItem, onClearHis
 
             <div className="text-right">
               <div
-                className={`tabular-nums text-2xl font-extrabold leading-none ${
+                className={`font-display tabular-nums text-4xl font-extrabold leading-none ${
                   isRepsChart ? "text-active" : "text-amber"
                 }`}
               >
@@ -111,14 +110,13 @@ export function HistoryDrawer({ open, onClose, history, onDeleteItem, onClearHis
                   ? weeklyTotal.toLocaleString()
                   : `${Math.round(weeklyTotal / 60)}m`}
               </div>
-              <div className="text-xs font-bold tracking-[0.14em] uppercase text-muted mt-0.5">
+              <div className="text-[11px] font-mono font-bold tracking-[0.14em] uppercase text-muted mt-0.5">
                 {isRepsChart ? "7-DAY REPS" : "7-DAY TIME"}
               </div>
             </div>
           </div>
 
           <div className="pt-2 relative">
-            {/* Continuous horizontal reference gridlines spanning full chart width */}
             <div className="absolute inset-x-0 top-2 h-28 flex flex-col justify-between pointer-events-none">
               <div className="border-t border-dashed border-line" />
               <div className="border-t border-dashed border-line" />
@@ -143,7 +141,7 @@ export function HistoryDrawer({ open, onClose, history, onDeleteItem, onClearHis
                     <div className="w-full h-28 flex flex-col justify-end items-center">
                       {valLabel && (
                         <span
-                          className={`tabular-nums text-xs font-extrabold mb-1 leading-none ${
+                          className={`font-mono tabular-nums text-[11px] font-bold mb-1 leading-none ${
                             isRepsChart ? "text-active" : "text-amber"
                           }`}
                         >
@@ -167,7 +165,7 @@ export function HistoryDrawer({ open, onClose, history, onDeleteItem, onClearHis
                       />
                     </div>
                     <span
-                      className={`text-[11px] font-bold leading-none ${
+                      className={`text-[11px] font-mono font-bold leading-none uppercase ${
                         d.isToday ? "text-ink" : "text-muted"
                       }`}
                     >
@@ -186,7 +184,7 @@ export function HistoryDrawer({ open, onClose, history, onDeleteItem, onClearHis
             type="button"
             disabled={!history.length}
             onClick={() => exportHistoryJSON(history)}
-            className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-xs font-extrabold text-ink transition disabled:opacity-35"
+            className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-xs font-mono font-bold uppercase text-ink transition disabled:opacity-35"
           >
             <Download className="w-3.5 h-3.5" />
             <span>JSON</span>
@@ -195,7 +193,7 @@ export function HistoryDrawer({ open, onClose, history, onDeleteItem, onClearHis
             type="button"
             disabled={!history.length}
             onClick={() => exportHistoryCSV(history)}
-            className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-xs font-extrabold text-ink transition disabled:opacity-35"
+            className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-xs font-mono font-bold uppercase text-ink transition disabled:opacity-35"
           >
             <Download className="w-3.5 h-3.5" />
             <span>CSV</span>
@@ -206,20 +204,20 @@ export function HistoryDrawer({ open, onClose, history, onDeleteItem, onClearHis
             onClick={() => {
               if (window.confirm("Clear ALL saved workout history?")) onClearHistory();
             }}
-            className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-crimson/15 hover:bg-crimson border border-crimson/55 text-crimson hover:text-crimson-ink text-xs font-extrabold ml-auto transition disabled:opacity-35"
+            className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-crimson/15 hover:bg-crimson border border-crimson/55 text-crimson hover:text-crimson-ink text-xs font-mono font-bold uppercase ml-auto transition disabled:opacity-35"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>Clear All</span>
           </button>
         </div>
 
-        {/* High-Contrast Session Log Cards */}
+        {/* Session Log Cards */}
         <div className="flex flex-col gap-2.5 pb-4">
           {history.length === 0 ? (
             <div className="panel rounded-2xl p-8 text-center">
-              <p className="text-sm font-bold text-ink">No workouts logged yet.</p>
+              <p className="font-display text-2xl font-bold uppercase text-ink">No sessions yet</p>
               <p className="text-xs text-muted mt-1">
-                Complete a session to track reps, streaks, and weekly volume.
+                Complete a workout to track reps, streaks, and weekly volume.
               </p>
             </div>
           ) : (
@@ -235,46 +233,47 @@ export function HistoryDrawer({ open, onClose, history, onDeleteItem, onClearHis
               return (
                 <article
                   key={h.id}
-                  className={`panel rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3 border-l-4 ${
-                    isReps ? "border-l-active" : "border-l-amber"
-                  }`}
+                  className="panel rounded-2xl overflow-hidden flex flex-col"
                 >
-                  <div className="min-w-0">
-                    <div className="font-display font-bold text-base text-ink truncate">
-                      {h.exercise}
+                  <div className={`h-[2px] w-full ${isReps ? "bg-active" : "bg-amber"}`} />
+                  <div className="px-4 py-3 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="font-display font-extrabold text-xl uppercase tracking-tight text-ink truncate leading-tight">
+                        {h.exercise}
+                      </div>
+                      <div className="font-mono tabular-nums text-[11px] font-medium text-muted mt-1 truncate">
+                        {dateStr} &bull; {h.setsCompleted}/{h.targetSets} sets &bull;{" "}
+                        {formatTime(h.durationSeconds)}
+                      </div>
                     </div>
-                    <div className="tabular-nums text-xs font-medium text-muted mt-1 truncate">
-                      {dateStr} &bull; {h.setsCompleted}/{h.targetSets} sets &bull;{" "}
-                      {formatTime(h.durationSeconds)}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <div className="text-right">
-                      <div
-                        className={`tabular-nums font-extrabold text-xl leading-none ${
-                          isReps ? "text-active" : "text-amber"
-                        }`}
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className="text-right">
+                        <div
+                          className={`font-display tabular-nums font-extrabold text-3xl leading-none ${
+                            isReps ? "text-active" : "text-amber"
+                          }`}
+                        >
+                          {metric}
+                          {isReps && (
+                            <span className="text-[11px] font-mono font-bold tracking-wider uppercase text-muted ml-1">
+                              reps
+                            </span>
+                          )}
+                        </div>
+                        <div className="font-mono tabular-nums text-[11px] font-semibold text-muted mt-0.5">
+                          ~{h.estimatedCalories} kcal
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteItem(h.id)}
+                        className="w-9 h-9 grid place-items-center rounded-xl text-muted hover:text-crimson hover:bg-crimson/15 transition"
+                        title="Delete session"
+                        aria-label={`Delete ${h.exercise} session`}
                       >
-                        {metric}
-                        {isReps && (
-                          <span className="text-xs font-bold tracking-wider uppercase text-muted ml-1">
-                            reps
-                          </span>
-                        )}
-                      </div>
-                      <div className="tabular-nums text-[11px] font-semibold text-muted mt-1">
-                        ~{h.estimatedCalories} kcal
-                      </div>
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteItem(h.id)}
-                      className="w-9 h-9 grid place-items-center rounded-xl text-muted hover:text-crimson hover:bg-crimson/15 transition"
-                      title="Delete session"
-                      aria-label={`Delete ${h.exercise} session`}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
                   </div>
                 </article>
               );
