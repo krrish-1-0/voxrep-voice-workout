@@ -83,6 +83,7 @@ export default function App() {
   const stateRef = useRef({});
   stateRef.current = {
     audioMode,
+    voiceLang,
     exercise,
     status,
     currentSet,
@@ -95,29 +96,33 @@ export default function App() {
     history,
   };
 
-  // Drift-free Date.now() tracking refs
+  // Drift-free Date.now() tracking refs + phase memory for pausing during rest
   const lastTickMsRef = useRef(0);
   const phaseEndMsRef = useRef(0);
+  const pausedFromRef = useRef("active"); // "active" | "resting"
 
   useWakeLock(Boolean(exercise) && status !== "idle");
 
-  const finishWorkoutSession = useCallback((completedAllSets) => {
+  const finishWorkoutSession = useCallback((completedAllSets, overrides = {}) => {
     const s = stateRef.current;
     if (!s.exercise) return;
     const ex = s.exercise;
 
-    const setsArr = [...s.completedSetsData];
+    const setsArr = [...(overrides.setsData ?? s.completedSetsData)];
+    const finalTotalReps = overrides.totalReps ?? s.totalRepsCompleted;
+
     if (!completedAllSets && ex.mode === "reps" && s.currentReps > 0 && setsArr.length < s.currentSet) {
       setsArr.push(s.currentReps);
     }
 
     const totalUnits =
       ex.mode === "reps"
-        ? s.totalRepsCompleted
+        ? finalTotalReps
         : setsArr.reduce((a, b) => a + b, 0) || s.elapsedSeconds;
 
     // Don't fabricate fake 1 kcal / empty history entries when nothing was actually performed
     if (!completedAllSets && totalUnits === 0 && s.elapsedSeconds === 0) {
+      setPacerSec(0);
       setStatus("idle");
       setExercise(null);
       return;
@@ -133,7 +138,7 @@ export default function App() {
       dateISO: new Date().toISOString(),
       setsCompleted: setsDone,
       targetSets: ex.sets,
-      totalReps: ex.mode === "reps" ? s.totalRepsCompleted : 0,
+      totalReps: ex.mode === "reps" ? finalTotalReps : 0,
       durationSeconds: s.elapsedSeconds,
       estimatedCalories: estCalories,
     };
@@ -144,8 +149,9 @@ export default function App() {
     saveJSON(STORAGE_HISTORY_KEY, nextHistory);
 
     audioEngine.playCompleteChime(s.audioMode);
-    audioEngine.speak(s.audioMode, "Workout complete! Great job.", true);
+    audioEngine.speak(s.audioMode, "Workout complete! Great job.", true, s.voiceLang);
 
+    setPacerSec(0);
     setStatus("idle");
     setSummaryData({
       record,
@@ -154,25 +160,30 @@ export default function App() {
   }, []);
 
   const completeCurrentSet = useCallback(
-    (overrideCurrentReps) => {
+    (overrideCurrentReps, overrideTotalReps) => {
       const s = stateRef.current;
       if (!s.exercise) return;
       const ex = s.exercise;
       const repsVal = overrideCurrentReps ?? s.currentReps;
       const loggedValue = ex.mode === "reps" ? repsVal : Math.max(0, ex.target - s.timerRemaining);
+      const nextSetsData = [...s.completedSetsData, Math.max(0, loggedValue)];
 
-      setCompletedSetsData((prev) => [...prev, Math.max(0, loggedValue)]);
+      setCompletedSetsData(nextSetsData);
 
       if (s.currentSet >= ex.sets) {
-        finishWorkoutSession(true);
+        finishWorkoutSession(true, {
+          totalReps: overrideTotalReps ?? s.totalRepsCompleted,
+          setsData: nextSetsData,
+        });
         return;
       }
 
+      pausedFromRef.current = "resting";
       setStatus("resting");
       setRestRemaining(ex.rest);
       phaseEndMsRef.current = Date.now() + ex.rest * 1000;
       audioEngine.playRestChime(s.audioMode);
-      audioEngine.speak(s.audioMode, `Set complete, resting ${ex.rest} seconds`, true);
+      audioEngine.speak(s.audioMode, `Set complete, resting ${ex.rest} seconds`, true, s.voiceLang);
     },
     [finishWorkoutSession]
   );
@@ -181,6 +192,7 @@ export default function App() {
     const s = stateRef.current;
     if (!s.exercise) return;
     const nextTimer = s.exercise.mode === "timer" ? s.exercise.target : 0;
+    pausedFromRef.current = "active";
     setCurrentSet((prev) => prev + 1);
     setCurrentReps(0);
     setTimerRemaining(nextTimer);
@@ -188,21 +200,37 @@ export default function App() {
     if (nextTimer > 0) phaseEndMsRef.current = Date.now() + nextTimer * 1000;
     setStatus("active");
     audioEngine.playGoChime(s.audioMode);
-    audioEngine.speak(s.audioMode, "Go!", true);
+    audioEngine.speak(s.audioMode, "Go!", true, s.voiceLang);
   }, []);
 
   const handleStartResume = useCallback(() => {
     const s = stateRef.current;
     if (!s.exercise) return;
     audioEngine.ensureContext();
-    if (s.status === "ready" || s.status === "paused") {
+    if (s.status === "ready") {
+      pausedFromRef.current = "active";
       if (s.exercise.mode === "timer") {
         phaseEndMsRef.current = Date.now() + Math.max(0, s.timerRemaining) * 1000;
       }
       lastTickMsRef.current = Date.now();
       setStatus("active");
       audioEngine.playGoChime(s.audioMode);
-      audioEngine.speak(s.audioMode, "Go!", true);
+      audioEngine.speak(s.audioMode, "Go!", true, s.voiceLang);
+    } else if (s.status === "paused") {
+      lastTickMsRef.current = Date.now();
+      if (pausedFromRef.current === "resting") {
+        phaseEndMsRef.current = Date.now() + Math.max(0, s.restRemaining) * 1000;
+        setStatus("resting");
+        audioEngine.playTick(s.audioMode);
+        audioEngine.speak(s.audioMode, "Rest resumed", true, s.voiceLang);
+      } else {
+        if (s.exercise.mode === "timer") {
+          phaseEndMsRef.current = Date.now() + Math.max(0, s.timerRemaining) * 1000;
+        }
+        setStatus("active");
+        audioEngine.playGoChime(s.audioMode);
+        audioEngine.speak(s.audioMode, "Go!", true, s.voiceLang);
+      }
     }
   }, []);
 
@@ -210,17 +238,22 @@ export default function App() {
     const s = stateRef.current;
     if (!s.exercise) return;
     if (s.status === "active" || s.status === "resting") {
+      pausedFromRef.current = s.status;
       setStatus("paused");
       audioEngine.playTick(s.audioMode);
-      audioEngine.speak(s.audioMode, "Paused", true);
+      audioEngine.speak(s.audioMode, "Paused", true, s.voiceLang);
     }
   }, []);
 
-  // Properly subtract currentReps from totalRepsCompleted so Reset Set leaves NO ghost reps
+  // Properly reset rest timer when resting, or subtract currentReps so Reset Set leaves NO ghost reps
   const handleResetSet = useCallback(() => {
     const s = stateRef.current;
     if (!s.exercise) return;
-    if (s.exercise.mode === "reps") {
+    const isRestPhase = s.status === "resting" || (s.status === "paused" && pausedFromRef.current === "resting");
+    if (isRestPhase) {
+      setRestRemaining(s.exercise.rest);
+      phaseEndMsRef.current = Date.now() + s.exercise.rest * 1000;
+    } else if (s.exercise.mode === "reps") {
       setTotalRepsCompleted((prev) => Math.max(0, prev - s.currentReps));
       setCurrentReps(0);
     } else {
@@ -228,7 +261,7 @@ export default function App() {
       phaseEndMsRef.current = Date.now() + s.exercise.target * 1000;
     }
     audioEngine.playTick(s.audioMode);
-    audioEngine.speak(s.audioMode, "Reset", true);
+    audioEngine.speak(s.audioMode, "Reset", true, s.voiceLang);
   }, []);
 
   const handleUndoRep = useCallback(() => {
@@ -246,19 +279,19 @@ export default function App() {
       setRestRemaining((prev) => prev + seconds);
       phaseEndMsRef.current = Math.max(phaseEndMsRef.current, Date.now()) + seconds * 1000;
       audioEngine.playTick(s.audioMode);
-      audioEngine.speak(s.audioMode, `Plus ${seconds} seconds`, true);
+      audioEngine.speak(s.audioMode, `Plus ${seconds} seconds`, true, s.voiceLang);
     } else if (s.exercise.mode === "timer") {
       setTimerRemaining((prev) => prev + seconds);
       phaseEndMsRef.current = Math.max(phaseEndMsRef.current, Date.now()) + seconds * 1000;
       audioEngine.playTick(s.audioMode);
-      audioEngine.speak(s.audioMode, `Plus ${seconds} seconds`, true);
+      audioEngine.speak(s.audioMode, `Plus ${seconds} seconds`, true, s.voiceLang);
     }
   }, []);
 
   const handleRestOrNextSet = useCallback(() => {
     const s = stateRef.current;
     if (!s.exercise) return;
-    if (s.status === "resting") {
+    if (s.status === "resting" || (s.status === "paused" && pausedFromRef.current === "resting")) {
       advanceToNextSet();
     } else if (s.status === "active" || s.status === "paused" || s.status === "ready") {
       completeCurrentSet();
@@ -268,33 +301,55 @@ export default function App() {
   const handleRepIncrement = useCallback(() => {
     const s = stateRef.current;
     if (!s.exercise || s.exercise.mode !== "reps") return;
-    if (s.status !== "active" && s.status !== "ready") return;
+    if (s.status === "resting" || s.status === "idle") return;
+    if (s.status === "paused" && pausedFromRef.current === "resting") return;
 
-    if (s.status === "ready") {
+    if (s.status === "ready" || s.status === "paused") {
+      pausedFromRef.current = "active";
       lastTickMsRef.current = Date.now();
       setStatus("active");
     }
 
     const nextReps = s.currentReps + 1;
+    const nextTotal = s.totalRepsCompleted + 1;
     setCurrentReps(nextReps);
-    setTotalRepsCompleted((prev) => prev + 1);
+    setTotalRepsCompleted(nextTotal);
     setBumpKey((k) => k + 1);
     audioEngine.playRepChime(s.audioMode);
 
     const target = s.exercise.target;
     if (nextReps >= target) {
-      completeCurrentSet(nextReps);
+      completeCurrentSet(nextReps, nextTotal);
       return;
     }
 
     if (target >= 6 && nextReps === Math.floor(target / 2)) {
-      audioEngine.speak(s.audioMode, `${nextReps}, halfway`, true);
+      audioEngine.speak(s.audioMode, `${nextReps}, halfway`, true, s.voiceLang);
     } else if (target >= 6 && target - nextReps === 3) {
-      audioEngine.speak(s.audioMode, `${nextReps}, 3 left`, true);
+      audioEngine.speak(s.audioMode, `${nextReps}, 3 left`, true, s.voiceLang);
     } else {
-      audioEngine.speak(s.audioMode, String(nextReps), true);
+      audioEngine.speak(s.audioMode, String(nextReps), true, s.voiceLang);
     }
   }, [completeCurrentSet]);
+
+  const handlePrimaryTap = useCallback(() => {
+    const s = stateRef.current;
+    if (!s.exercise) return;
+    audioEngine.ensureContext();
+    if (s.status === "resting") {
+      handleAddTime(10);
+    } else if (s.exercise.mode === "timer") {
+      if (s.status === "ready" || s.status === "paused") {
+        handleStartResume();
+      } else {
+        handleAddTime(10);
+      }
+    } else if (s.status === "paused" && pausedFromRef.current === "resting") {
+      handleStartResume();
+    } else {
+      handleRepIncrement();
+    }
+  }, [handleAddTime, handleRepIncrement, handleStartResume]);
 
   const handleFinishAndSave = useCallback(() => {
     finishWorkoutSession(false);
@@ -354,10 +409,10 @@ export default function App() {
           lastTimerSecShown = nextT;
           setTimerRemaining(nextT);
           if (s.exercise.target >= 12 && nextT === Math.floor(s.exercise.target / 2)) {
-            audioEngine.speak(s.audioMode, "Halfway there", true);
+            audioEngine.speak(s.audioMode, "Halfway there", true, s.voiceLang);
           } else if (nextT > 0 && nextT <= 3) {
             audioEngine.playTick(s.audioMode);
-            audioEngine.speak(s.audioMode, String(nextT), true);
+            audioEngine.speak(s.audioMode, String(nextT), true, s.voiceLang);
           }
           if (nextT <= 0) completeCurrentSet();
         }
@@ -368,7 +423,7 @@ export default function App() {
           setRestRemaining(nextR);
           if (nextR > 0 && nextR <= 3) {
             audioEngine.playTick(s.audioMode);
-            audioEngine.speak(s.audioMode, String(nextR), true);
+            audioEngine.speak(s.audioMode, String(nextR), true, s.voiceLang);
           }
           if (nextR <= 0) advanceToNextSet();
         }
@@ -396,6 +451,8 @@ export default function App() {
     setElapsedSeconds(0);
     setTimerRemaining(item.mode === "timer" ? item.target : 0);
     setRestRemaining(0);
+    setPacerSec(0);
+    pausedFromRef.current = "active";
     phaseEndMsRef.current = 0;
     setStatus("ready");
 
@@ -406,6 +463,8 @@ export default function App() {
   function exitStage() {
     voice.stopListening();
     audioEngine.stopSpeaking();
+    setPacerSec(0);
+    pausedFromRef.current = "active";
     setExercise(null);
     setStatus("idle");
   }
@@ -415,6 +474,74 @@ export default function App() {
     if (voice.isListening) voice.stopListening();
     else voice.startListening();
   }, [voice]);
+
+  // Keyboard shortcuts for hands-free / gym laptop control & Esc modal dismissal
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        if (customModalOpen) {
+          setCustomModalOpen(false);
+          setEditingExercise(null);
+        } else if (cheatSheetOpen) {
+          setCheatSheetOpen(false);
+        } else if (historyOpen) {
+          setHistoryOpen(false);
+        } else if (summaryData) {
+          setSummaryData(null);
+          exitStage();
+        }
+        return;
+      }
+
+      if (customModalOpen || cheatSheetOpen || historyOpen || summaryData) return;
+      if (!stateRef.current.exercise) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      const tag = e.target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) {
+        return;
+      }
+
+      if (e.code === "Space") {
+        e.preventDefault();
+        handlePrimaryTap();
+      } else if (e.key === "p" || e.key === "P") {
+        e.preventDefault();
+        const st = stateRef.current.status;
+        if (st === "active" || st === "resting") handlePause();
+        else handleStartResume();
+      } else if (e.key === "z" || e.key === "Z" || e.key === "Backspace") {
+        if (stateRef.current.exercise.mode === "reps" && stateRef.current.status !== "resting") {
+          e.preventDefault();
+          handleUndoRep();
+        }
+      } else if (e.key === "r" || e.key === "R") {
+        e.preventDefault();
+        handleResetSet();
+      } else if (e.key === "n" || e.key === "N") {
+        e.preventDefault();
+        handleRestOrNextSet();
+      } else if (e.key === "m" || e.key === "M") {
+        e.preventDefault();
+        toggleMic();
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    customModalOpen,
+    cheatSheetOpen,
+    historyOpen,
+    summaryData,
+    handlePrimaryTap,
+    handlePause,
+    handleStartResume,
+    handleUndoRep,
+    handleResetSet,
+    handleRestOrNextSet,
+    toggleMic,
+  ]);
 
   const allExercises = useMemo(() => [...DEFAULT_PRESETS, ...customExercises], [customExercises]);
   const stats = useMemo(() => computeStats(history), [history]);
@@ -526,18 +653,12 @@ export default function App() {
                 setPacerSec(sec);
                 if (sec > 0 && status === "ready") {
                   audioEngine.ensureContext();
+                  lastTickMsRef.current = Date.now();
                   setStatus("active");
                 }
               }}
               onBack={exitStage}
-              onPrimaryTap={() => {
-                audioEngine.ensureContext();
-                if (status === "resting" || exercise.mode === "timer") {
-                  handleAddTime(10);
-                } else {
-                  handleRepIncrement();
-                }
-              }}
+              onPrimaryTap={handlePrimaryTap}
               onUndoRep={handleUndoRep}
               onStartPause={() => {
                 if (status === "active" || status === "resting") handlePause();

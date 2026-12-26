@@ -65,10 +65,13 @@ export function WorkoutStage({
   let progressRatio = 0;
   let primaryTapLabel = "+1 REP";
   let primaryTapSub =
-    pacerSec > 0
+    isPaused
+      ? "Tap or press Space to resume & count"
+      : pacerSec > 0
       ? `Auto-Pacer: every ${pacerSec}s · or tap`
-      : 'Tap or say "Count" / "One" / "Ek"';
+      : 'Tap, press Space, or say "Count" / "One" / "Ek"';
   let stateTone = "active"; // "active" | "amber"
+  let primaryBtnIsAmber = false;
 
   if (isResting) {
     phaseLabel = "REST — BREATHE";
@@ -76,8 +79,9 @@ export function WorkoutStage({
     targetDisplay = `NEXT: SET ${Math.min(currentSet + 1, exercise.sets)} OF ${exercise.sets}`;
     progressRatio = exercise.rest > 0 ? Math.min(1, (exercise.rest - restRemaining) / exercise.rest) : 1;
     primaryTapLabel = "+10s REST";
-    primaryTapSub = 'Tap or say "Add time"';
+    primaryTapSub = 'Tap, press Space, or say "Add time"';
     stateTone = "amber";
+    primaryBtnIsAmber = true;
     if (restRemaining > 0 && restRemaining <= 3) hintBadge = "GET READY";
   } else if (isRepsMode) {
     phaseLabel = isReady ? "READY — GO OR COUNT" : isPaused ? "PAUSED" : "ACTIVE WORK";
@@ -96,8 +100,19 @@ export function WorkoutStage({
     targetDisplay = `SEC LEFT · TARGET ${exercise.target}s`;
     progressRatio =
       exercise.target > 0 ? Math.min(1, (exercise.target - timerRemaining) / exercise.target) : 0;
-    primaryTapLabel = "+10 SECONDS";
-    primaryTapSub = 'Tap or say "Add time"';
+    if (isReady) {
+      primaryTapLabel = "START TIMER";
+      primaryTapSub = 'Tap, press Space, or say "Start"';
+      primaryBtnIsAmber = false;
+    } else if (isPaused) {
+      primaryTapLabel = "RESUME TIMER";
+      primaryTapSub = 'Tap, press Space, or say "Resume"';
+      primaryBtnIsAmber = false;
+    } else {
+      primaryTapLabel = "+10 SECONDS";
+      primaryTapSub = 'Tap, press Space, or say "Add time"';
+      primaryBtnIsAmber = true;
+    }
     stateTone = isPaused || nearCountdown ? "amber" : "active";
     if (status === "active" && nearCountdown) hintBadge = "FINISH STRONG";
   }
@@ -332,7 +347,7 @@ export function WorkoutStage({
             type="button"
             onClick={onPrimaryTap}
             className={`flex-1 min-h-[88px] sm:min-h-[100px] rounded-2xl font-display font-extrabold flex flex-col items-center justify-center gap-1 active:scale-[0.985] transition select-none px-4 ${
-              isResting || !isRepsMode
+              primaryBtnIsAmber
                 ? "bg-amber text-amber-ink hover:brightness-105"
                 : "bg-active text-active-ink hover:brightness-105"
             }`}

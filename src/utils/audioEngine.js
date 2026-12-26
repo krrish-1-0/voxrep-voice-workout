@@ -15,11 +15,29 @@ class AudioEngine {
     return this.ctx;
   }
 
+  vibrate(pattern) {
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      try {
+        navigator.vibrate(pattern);
+      } catch {
+        // Ignore on unsupported devices
+      }
+    }
+  }
+
   isSpeaking() {
-    if (typeof window !== "undefined" && "speechSynthesis" in window && window.speechSynthesis.speaking) {
+    const now = Date.now();
+    if (now < this.speakingUntil) return true;
+    // Guard against Chrome's speechSynthesis.speaking getting stuck true indefinitely
+    if (
+      typeof window !== "undefined" &&
+      "speechSynthesis" in window &&
+      window.speechSynthesis.speaking &&
+      now < this.speakingUntil + 2500
+    ) {
       return true;
     }
-    return Date.now() < this.speakingUntil;
+    return false;
   }
 
   playTone(audioMode, freq, duration = 0.09, type = "sine", volume = 0.18, delay = 0) {
@@ -47,11 +65,13 @@ class AudioEngine {
   playRepChime(audioMode) {
     this.playTone(audioMode, 880, 0.07, "triangle", 0.18);
     this.playTone(audioMode, 1320, 0.09, "sine", 0.14, 0.045);
+    this.vibrate(25);
   }
 
   playUndoChime(audioMode) {
     this.playTone(audioMode, 420, 0.08, "sine", 0.14);
     this.playTone(audioMode, 320, 0.1, "sine", 0.12, 0.05);
+    this.vibrate(15);
   }
 
   playTick(audioMode) {
@@ -61,11 +81,13 @@ class AudioEngine {
   playGoChime(audioMode) {
     this.playTone(audioMode, 587.33, 0.09, "triangle", 0.2, 0);
     this.playTone(audioMode, 880, 0.16, "triangle", 0.24, 0.09);
+    this.vibrate([35, 30, 45]);
   }
 
   playRestChime(audioMode) {
     this.playTone(audioMode, 660, 0.1, "sine", 0.18, 0);
     this.playTone(audioMode, 523.25, 0.16, "sine", 0.18, 0.1);
+    this.vibrate([40, 40, 40]);
   }
 
   playCompleteChime(audioMode) {
@@ -73,22 +95,26 @@ class AudioEngine {
     notes.forEach((n, idx) => {
       this.playTone(audioMode, n, 0.18, "triangle", 0.2, idx * 0.09);
     });
+    this.vibrate([60, 40, 60, 40, 120]);
   }
 
-  speak(audioMode, text, interrupt = false) {
+  speak(audioMode, text, interrupt = false, lang = "en-US") {
     if (audioMode !== "voice_beep") return;
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     try {
       if (interrupt) window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(String(text));
-      utter.rate = 1.15;
+      const str = String(text);
+      const utter = new SpeechSynthesisUtterance(str);
+      utter.lang = lang || "en-US";
+      utter.rate = 1.18;
       utter.pitch = 1.0;
       utter.volume = 0.92;
 
-      // Shield mic from hearing TTS output (+650ms decay tail for speaker echo)
-      this.speakingUntil = Date.now() + 1800;
+      // Dynamic Echo Shield sized to utterance length so rapid spoken reps are never dropped
+      const estDurationMs = Math.min(1150, Math.max(380, str.length * 42));
+      this.speakingUntil = Date.now() + estDurationMs;
       const clearShield = () => {
-        this.speakingUntil = Date.now() + 650;
+        this.speakingUntil = Date.now() + 220;
       };
       utter.onend = clearShield;
       utter.onerror = clearShield;

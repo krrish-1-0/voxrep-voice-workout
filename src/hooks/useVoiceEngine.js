@@ -1,17 +1,39 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { audioEngine } from "../utils/audioEngine";
 
-const REP_DEBOUNCE_MS = 450;
-const CMD_DEBOUNCE_MS = 1100;
+const REP_DEBOUNCE_MS = 420;
+const CMD_DEBOUNCE_MS = 1000;
 
 const NUMBER_WORDS = new Set([
-  "zero", "one", "won", "two", "to", "too", "three", "four", "for", "five", "six", "seven", "eight", "nine", "ten",
+  // English numbers & common speech-to-text homophones
+  "zero", "one", "won", "two", "to", "too", "three", "four", "for", "five", "six", "seven", "eight", "ate", "nine", "ten",
   "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
   "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety", "hundred",
-  "ek", "do", "teen", "char", "paanch", "chhe", "saat", "aath", "nau", "das",
+  // Hinglish (Romanized Hindi) numbers
+  "ek", "do", "teen", "char", "chaar", "paanch", "panch", "chhe", "che", "chhah", "saat", "sat", "aath", "ath", "nau", "no", "das",
+  "gyarah", "barah", "terah", "chaudah", "pandrah", "solah", "satrah", "atharah", "unnis", "bees", "pachis", "tees",
+  // Devanagari Hindi numbers
+  "शून्य", "एक", "दो", "तीन", "चार", "पांच", "पाँच", "छह", "छः", "सात", "आठ", "नौ", "दस",
+  "ग्यारह", "बारह", "तेरह", "चौदह", "पंद्रह", "सोलह", "सत्रह", "अठारह", "उन्नीस", "बीस",
+  "इक्कीस", "बाईस", "तेईस", "चौबीस", "पच्चीस", "तीस", "चालीस", "पचास",
 ]);
 
-const REP_TRIGGER_WORDS = new Set(["count", "rep", "up", "next", "done", "plus", "go", "ok", "okay", "haan"]);
+const REP_TRIGGER_WORDS = new Set([
+  // English
+  "count", "rep", "up", "next", "done", "plus", "go", "ok", "okay", "yes", "yeah", "yep",
+  // Hinglish & Devanagari Hindi
+  "haan", "han", "ha", "हाँ", "हां", "गिन", "गिनो", "काउंट", "अगला", "चलो", "बढ़ाओ", "हो",
+]);
+
+function normalizeText(raw) {
+  // Convert Devanagari digits ०-९ to ASCII 0-9 before stripping punctuation
+  const withAsciiDigits = raw.replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x0966));
+  return withAsciiDigits
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 export function useVoiceEngine({
   lang = "en-US",
@@ -43,7 +65,7 @@ export function useVoiceEngine({
   const restartTimerRef = useRef(null);
   const lastRepTriggerRef = useRef(0);
   const lastCmdTriggerRef = useRef(0);
-  const lastInterimSigRef = useRef("");
+  const lastInterimTextRef = useRef("");
   const currentLangRef = useRef(lang);
 
   // Visualizer refs
@@ -78,7 +100,7 @@ export function useVoiceEngine({
   useEffect(() => {
     const id = setInterval(() => {
       setEchoShieldActive(audioEngine.isSpeaking());
-    }, 150);
+    }, 120);
     return () => clearInterval(id);
   }, []);
 
@@ -136,21 +158,26 @@ export function useVoiceEngine({
   }, []);
 
   const processTranscript = useCallback((rawText, isFinal) => {
-    const text = rawText.toLowerCase().trim();
-    if (!text) return;
+    const trimmed = rawText.trim();
+    if (!trimmed) return;
 
     // Echo shield: ignore our own TTS voice coming out of the speaker
     if (audioEngine.isSpeaking()) {
       return;
     }
 
-    // Deduplicate identical interim phrase repeats
-    const sig = `${isFinal ? "F" : "I"}:${text}`;
-    if (!isFinal && sig === lastInterimSigRef.current) return;
-    lastInterimSigRef.current = sig;
+    const normalized = normalizeText(trimmed);
+    if (!normalized) return;
+
+    // Deduplicate only identical consecutive interim updates (never block repeated final words)
+    if (!isFinal) {
+      if (normalized === lastInterimTextRef.current) return;
+      lastInterimTextRef.current = normalized;
+    } else {
+      lastInterimTextRef.current = "";
+    }
 
     const now = Date.now();
-    const normalized = text.replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
     const words = normalized.split(" ").filter(Boolean);
     const tail = words.slice(-4).join(" ");
     const lastWord = words[words.length - 1] || "";
@@ -170,27 +197,42 @@ export function useVoiceEngine({
     let actionLabel = null;
 
     if (now - lastCmdTriggerRef.current >= CMD_DEBOUNCE_MS) {
-      if (/\b(next set|rest now|take rest|rest)\b/.test(tail)) {
+      if (
+        /\b(next set|rest now|take rest|rest|skip rest)\b/.test(tail) ||
+        /(आराम|रेस्ट|अगला सेट|नेक्स्ट सेट)/.test(tail)
+      ) {
         lastCmdTriggerRef.current = now;
         actionLabel = "Rest / Next Set";
         restCb();
-      } else if (/\b(add time|plus ten|plus 10|add 10)\b/.test(tail)) {
+      } else if (
+        /\b(add time|plus ten|plus 10|add 10|ten seconds)\b/.test(tail) ||
+        /(दस सेकंड|10 सेकंड|टाइम बढ़ाओ|समय बढ़ाओ)/.test(tail)
+      ) {
         lastCmdTriggerRef.current = now;
         actionLabel = "+10s Added";
         addTimeCb(10);
-      } else if (/\b(stop workout|finish|save workout|save)\b/.test(tail)) {
+      } else if (
+        /\b(stop workout|finish|save workout|save)\b/.test(tail) ||
+        /(खत्म|ख़त्म|सेव|फिनिश|समाप्त)/.test(tail)
+      ) {
         lastCmdTriggerRef.current = now;
         actionLabel = "Finish & Save";
         finishCb();
-      } else if (/\b(pause|hold|wait|stop)\b/.test(tail)) {
+      } else if (
+        /\b(pause|hold|wait|stop)\b/.test(tail) ||
+        /(रुको|रोको|पॉज|ठहरो)/.test(tail)
+      ) {
         lastCmdTriggerRef.current = now;
         actionLabel = "Paused";
         pauseCb();
-      } else if (/\b(start|resume|begin)\b/.test(tail)) {
+      } else if (
+        /\b(start|resume|begin)\b/.test(tail) ||
+        /(शुरू|चालू|स्टार्ट|फिर से शुरू)/.test(tail)
+      ) {
         lastCmdTriggerRef.current = now;
         actionLabel = "Started / Resumed";
         startCb();
-      } else if (/\breset\b/.test(tail)) {
+      } else if (/\breset\b/.test(tail) || /(रीसेट|रिसेट|फिर से)/.test(tail)) {
         lastCmdTriggerRef.current = now;
         actionLabel = "Set Reset";
         resetCb();
@@ -198,22 +240,22 @@ export function useVoiceEngine({
     }
 
     if (!actionLabel && (status === "active" || status === "ready") && mode === "reps") {
-      // Only trigger rep on final chunk OR explicit single clear trigger word
       const triggerHit =
         /\bplus one\b/.test(tail) ||
+        /(एक और|हो गया)/.test(tail) ||
         REP_TRIGGER_WORDS.has(lastWord) ||
         NUMBER_WORDS.has(lastWord) ||
         /^\d+$/.test(lastWord);
 
       if (triggerHit && now - lastRepTriggerRef.current >= REP_DEBOUNCE_MS) {
         lastRepTriggerRef.current = now;
-        lastInterimSigRef.current = "";
+        lastInterimTextRef.current = "";
         actionLabel = "+1 Rep";
         repCb();
       }
     }
 
-    setTranscriptState({ heard: rawText, action: actionLabel });
+    setTranscriptState({ heard: trimmed, action: actionLabel });
   }, []);
 
   const ensureRecognition = useCallback(() => {
@@ -222,6 +264,7 @@ export function useVoiceEngine({
     // Recreate recognizer cleanly if language changed
     if (recognitionRef.current) {
       try {
+        recognitionRef.current.onend = null;
         recognitionRef.current.stop();
       } catch {}
       recognitionRef.current = null;
@@ -353,11 +396,23 @@ export function useVoiceEngine({
 
   // Restart smoothly if user switches language while listening
   useEffect(() => {
-    if (shouldListenRef.current && isListeningRef.current && currentLangRef.current !== lang) {
-      stopListening();
-      setTimeout(() => startListening(), 150);
+    if (shouldListenRef.current && currentLangRef.current !== lang) {
+      clearTimeout(restartTimerRef.current);
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.onend = null;
+          recognitionRef.current.stop();
+        } catch {}
+        recognitionRef.current = null;
+      }
+      isListeningRef.current = false;
+      restartTimerRef.current = setTimeout(() => {
+        if (shouldListenRef.current && !micBlockedRef.current) {
+          startListening();
+        }
+      }, 150);
     }
-  }, [lang, startListening, stopListening]);
+  }, [lang, startListening]);
 
   useEffect(() => {
     return () => {
@@ -366,6 +421,7 @@ export function useVoiceEngine({
       stopVisualizer();
       if (recognitionRef.current) {
         try {
+          recognitionRef.current.onend = null;
           recognitionRef.current.stop();
         } catch {}
       }
