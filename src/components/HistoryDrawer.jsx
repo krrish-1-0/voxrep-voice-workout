@@ -111,7 +111,7 @@ export function HistoryDrawer({ open, onClose, history, onDeleteItem, onClearHis
                   ? weeklyTotal.toLocaleString()
                   : `${Math.round(weeklyTotal / 60)}m`}
               </div>
-              <div className="text-[10px] font-bold tracking-[0.14em] uppercase text-muted mt-0.5">
+              <div className="text-xs font-bold tracking-[0.14em] uppercase text-muted mt-0.5">
                 {isRepsChart ? "7-DAY REPS" : "7-DAY TIME"}
               </div>
             </div>
@@ -143,7 +143,7 @@ export function HistoryDrawer({ open, onClose, history, onDeleteItem, onClearHis
                     <div className="w-full h-28 flex flex-col justify-end items-center">
                       {valLabel && (
                         <span
-                          className={`tabular-nums text-[10px] font-extrabold mb-1 leading-none ${
+                          className={`tabular-nums text-xs font-extrabold mb-1 leading-none ${
                             isRepsChart ? "text-active" : "text-amber"
                           }`}
                         >
@@ -257,7 +257,7 @@ export function HistoryDrawer({ open, onClose, history, onDeleteItem, onClearHis
                       >
                         {metric}
                         {isReps && (
-                          <span className="text-[10px] font-bold tracking-wider uppercase text-muted ml-1">
+                          <span className="text-xs font-bold tracking-wider uppercase text-muted ml-1">
                             reps
                           </span>
                         )}

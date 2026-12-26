@@ -33,7 +33,7 @@ export function Header({
           <h1 className="font-display text-lg sm:text-xl font-bold tracking-[0.06em] text-ink">
             VOXREP
           </h1>
-          <span className="text-[10px] font-bold tracking-[0.16em] text-muted mt-1 block">
+          <span className="text-xs font-bold tracking-[0.16em] text-muted mt-1 block">
             VOICE &amp; PACER
           </span>
         </div>

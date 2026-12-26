@@ -35,7 +35,7 @@ export function SummaryModal({ summary, onClose }) {
 
         <div className="grid grid-cols-2 gap-2.5">
           <div className="bg-surface-2 border border-line rounded-2xl p-4">
-            <div className="text-[10px] font-bold tracking-[0.14em] uppercase text-muted">
+            <div className="text-xs font-bold tracking-[0.14em] uppercase text-muted">
               {isReps ? "Total Reps" : "Work Time"}
             </div>
             <div
@@ -48,7 +48,7 @@ export function SummaryModal({ summary, onClose }) {
           </div>
 
           <div className="bg-surface-2 border border-line rounded-2xl p-4">
-            <div className="text-[10px] font-bold tracking-[0.14em] uppercase text-muted">
+            <div className="text-xs font-bold tracking-[0.14em] uppercase text-muted">
               Sets
             </div>
             <div className="tabular-nums text-3xl font-extrabold mt-1 leading-none text-ink">
@@ -58,7 +58,7 @@ export function SummaryModal({ summary, onClose }) {
           </div>
 
           <div className="bg-surface-2 border border-line rounded-2xl p-4">
-            <div className="text-[10px] font-bold tracking-[0.14em] uppercase text-muted">
+            <div className="text-xs font-bold tracking-[0.14em] uppercase text-muted">
               Duration
             </div>
             <div className="tabular-nums text-3xl font-extrabold mt-1 leading-none text-amber">
@@ -67,7 +67,7 @@ export function SummaryModal({ summary, onClose }) {
           </div>
 
           <div className="bg-surface-2 border border-line rounded-2xl p-4">
-            <div className="text-[10px] font-bold tracking-[0.14em] uppercase text-muted">
+            <div className="text-xs font-bold tracking-[0.14em] uppercase text-muted">
               Est. Energy
             </div>
             <div className="tabular-nums text-3xl font-extrabold mt-1 leading-none text-ink">

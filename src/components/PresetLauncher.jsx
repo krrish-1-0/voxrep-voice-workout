@@ -114,7 +114,7 @@ export function PresetLauncher({ exercises, onSelect, onOpenCustom, onEditCustom
                 <div className="flex flex-col gap-3">
                   <div className="flex items-start justify-between gap-2">
                     <span
-                      className={`text-[10px] font-extrabold tracking-[0.14em] uppercase px-2 py-1 rounded-md ${
+                      className={`text-xs font-extrabold tracking-[0.14em] uppercase px-2 py-1 rounded-md ${
                         isReps ? "bg-active/15 text-active" : "bg-amber/15 text-amber"
                       }`}
                     >

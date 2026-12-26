@@ -13,7 +13,7 @@ html.dark {
   --rgb-line-strong: 63 63 72; /* #3f3f48 active border */
   --rgb-ink: 250 250 250;      /* #fafafa WCAG AAA primary ink */
   --rgb-muted: 161 161 170;    /* #a1a1aa clear muted gray */
-  --rgb-dim: 113 113 122;      /* #71717a subtle structural labels */
+  --rgb-dim: 154 164 178;      /* #71717a subtle structural labels */
 
   /* Semantic workout accents */
   --rgb-active: 50 215 75;     /* #32d74b electric lime/green */
@@ -40,7 +40,7 @@ html.light {
   --rgb-line-strong: 161 161 170;
   --rgb-ink: 9 9 11;           /* #09090b max contrast ink */
   --rgb-muted: 82 82 91;       /* #52525b crisp readable muted */
-  --rgb-dim: 113 113 122;      /* #71717a subtle labels */
+  --rgb-dim: 75 85 99;      /* #71717a subtle labels */
 
   /* High-contrast daylight-safe semantic accents */
   --rgb-active: 22 163 74;     /* #16a34a punchy gym green */

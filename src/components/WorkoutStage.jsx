@@ -152,14 +152,14 @@ export function WorkoutStage({
 
         <div className="order-2 sm:order-3 flex items-center gap-2">
           <div className="bg-surface-2 border border-line rounded-xl px-3.5 py-1.5 text-center min-w-[76px]">
-            <div className="text-[10px] font-bold tracking-[0.14em] text-muted">SET</div>
+            <div className="text-xs font-bold tracking-[0.14em] text-muted">SET</div>
             <div className="tabular-nums text-lg font-extrabold leading-tight text-ink">
               {currentSet}
               <span className="text-muted text-sm font-semibold">/{exercise.sets}</span>
             </div>
           </div>
           <div className="bg-surface-2 border border-line rounded-xl px-3.5 py-1.5 text-center min-w-[92px]">
-            <div className="text-[10px] font-bold tracking-[0.14em] text-muted">TOTAL</div>
+            <div className="text-xs font-bold tracking-[0.14em] text-muted">TOTAL</div>
             <div className="tabular-nums text-lg font-extrabold leading-tight text-ink">
               {formatTime(elapsedSeconds)}
             </div>
