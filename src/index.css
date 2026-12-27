@@ -168,3 +168,11 @@ input[type="number"] {
     animation: none !important;
   }
 }
+
+/* === VOXREP: High-Contrast Athletic Polish (Safe Drop-In) === */
+::selection { background: var(--hex-active, #d4ff32); color: #0d0e11; }
+[class*="font-mono"], [class*="count"], time { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1, "zero" 1; }
+button, [role="button"] { min-height: 48px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform 110ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 150ms ease; }
+button:active, [role="button"]:active { transform: scale(0.96); }
+:focus-visible { outline: 2px solid var(--hex-active, #d4ff32); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .animate-rep-pop, button, [role="button"] { animation: none !important; transition: none !important; } }
