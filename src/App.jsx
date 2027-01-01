@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, RotateCcw } from "lucide-react";
 import {
   DEFAULT_PRESETS,
   STORAGE_AUDIO_MODE_KEY,
@@ -544,6 +544,10 @@ export default function App() {
   ]);
 
   const allExercises = useMemo(() => [...DEFAULT_PRESETS, ...customExercises], [customExercises]);
+  const lastExerciseMatch = useMemo(() => {
+    if (!history.length) return null;
+    return allExercises.find((ex) => ex.name === history[0].exercise) || null;
+  }, [history, allExercises]);
   const stats = useMemo(() => computeStats(history), [history]);
 
   return (
@@ -610,6 +614,25 @@ export default function App() {
         )}
 
         {!exercise && <KpiStrip stats={stats} />}
+
+        {!exercise && lastExerciseMatch && (
+          <div className="panel rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="text-xs font-mono text-muted">
+              LAST SESSION:{" "}
+              <strong className="text-ink uppercase">{lastExerciseMatch.name}</strong>
+              {" "}({lastExerciseMatch.sets} sets &times; {lastExerciseMatch.target}
+              {lastExerciseMatch.mode === "timer" ? "s" : " reps"})
+            </div>
+            <button
+              type="button"
+              onClick={() => loadExercise(lastExerciseMatch)}
+              className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-active text-active-ink text-xs font-mono font-extrabold uppercase tracking-wider hover:opacity-90 active:scale-95 transition"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Repeat Workout
+            </button>
+          </div>
+        )}
 
         <main>
           {!exercise ? (
@@ -712,6 +735,10 @@ export default function App() {
         onClearHistory={() => {
           setHistory([]);
           saveJSON(STORAGE_HISTORY_KEY, []);
+        }}
+        onImportHistory={(imported) => {
+          setHistory(imported);
+          saveJSON(STORAGE_HISTORY_KEY, imported);
         }}
       />
     </div>

@@ -1,9 +1,13 @@
-import { useState } from "react";
-import { X, Download, Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
+import { X, Download, Upload, Trash2 } from "lucide-react";
 import { exportHistoryCSV, exportHistoryJSON, formatTime, toLocalDateKey } from "../data/presets";
 
-export function HistoryDrawer({ open, onClose, history, onDeleteItem, onClearHistory }) {
+export function HistoryDrawer({ open, onClose, history, onDeleteItem, onClearHistory, onImportHistory }) {
   const [chartMetric, setChartMetric] = useState("reps"); // 'reps' | 'minutes'
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [pendingImport, setPendingImport] = useState(null);
+  const [importError, setImportError] = useState("");
+  const fileInputRef = useRef(null);
 
   if (!open) return null;
 
@@ -198,18 +202,109 @@ export function HistoryDrawer({ open, onClose, history, onDeleteItem, onClearHis
             <Download className="w-3.5 h-3.5" />
             <span>CSV</span>
           </button>
-          <button
-            type="button"
-            disabled={!history.length}
-            onClick={() => {
-              if (window.confirm("Clear ALL saved workout history?")) onClearHistory();
-            }}
-            className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-crimson/15 hover:bg-crimson border border-crimson/55 text-crimson hover:text-crimson-ink text-xs font-mono font-bold uppercase ml-auto transition disabled:opacity-35"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>Clear All</span>
-          </button>
+          {onImportHistory && (
+            <>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-xs font-mono font-bold uppercase text-ink transition"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>Restore</span>
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="application/json,.json"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file) return;
+                  setImportError("");
+                  const reader = new FileReader();
+                  reader.onload = () => {
+                    try {
+                      const parsed = JSON.parse(String(reader.result || "[]"));
+                      const arr = Array.isArray(parsed) ? parsed : Array.isArray(parsed.history) ? parsed.history : null;
+                      if (!arr || !arr.every((item) => item && typeof item.exercise === "string")) {
+                        setImportError("File does not look like a VOXREP JSON backup.");
+                        return;
+                      }
+                      setPendingImport(arr);
+                    } catch {
+                      setImportError("Could not parse JSON backup file.");
+                    }
+                  };
+                  reader.readAsText(file);
+                }}
+              />
+            </>
+          )}
+
+          {!confirmClear ? (
+            <button
+              type="button"
+              disabled={!history.length}
+              onClick={() => setConfirmClear(true)}
+              className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-crimson/15 hover:bg-crimson border border-crimson/55 text-crimson hover:text-crimson-ink text-xs font-mono font-bold uppercase ml-auto transition disabled:opacity-35"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Clear All</span>
+            </button>
+          ) : (
+            <div className="flex items-center gap-1.5 ml-auto">
+              <button
+                type="button"
+                onClick={() => {
+                  onClearHistory();
+                  setConfirmClear(false);
+                }}
+                className="min-h-[38px] px-3 rounded-xl bg-crimson text-crimson-ink text-xs font-mono font-bold uppercase transition"
+              >
+                Confirm Clear
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmClear(false)}
+                className="min-h-[38px] px-2.5 rounded-xl border border-line text-xs font-mono font-bold uppercase text-muted hover:text-ink transition"
+              >
+                Cancel
+              </button>
+            </div>
+          )}
         </div>
+
+        {importError && (
+          <p className="text-xs font-mono text-crimson">{importError}</p>
+        )}
+
+        {pendingImport && onImportHistory && (
+          <div className="panel rounded-xl p-3 flex items-center justify-between gap-2 border border-active/40">
+            <span className="text-xs font-mono text-ink">
+              Restore <strong>{pendingImport.length}</strong> workout sessions?
+            </span>
+            <div className="flex gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  onImportHistory(pendingImport);
+                  setPendingImport(null);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-active text-active-ink text-xs font-mono font-bold uppercase"
+              >
+                Apply
+              </button>
+              <button
+                type="button"
+                onClick={() => setPendingImport(null)}
+                className="px-2.5 py-1.5 rounded-lg border border-line text-xs font-mono text-muted"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Session Log Cards */}
         <div className="flex flex-col gap-2.5 pb-4">

@@ -1,4 +1,4 @@
-import { Mic, MicOff, Volume2, VolumeX, Bell, HelpCircle, BarChart3, Sun, Moon } from "lucide-react";
+import { ArrowLeft, Mic, MicOff, Volume2, VolumeX, Bell, HelpCircle, BarChart3, Sun, Moon } from "lucide-react";
 import { VOICE_LANGS } from "../data/presets";
 
 export function Header({
@@ -31,9 +31,21 @@ export function Header({
           <Mic className="w-5 h-5 stroke-[2.5]" />
         </div>
         <div className="leading-none">
-          <h1 className="font-display text-2xl sm:text-[26px] font-extrabold tracking-[0.04em] text-ink leading-none">
-            VOXREP
-          </h1>
+          <div className="flex items-center gap-2">
+            <h1 className="font-display text-2xl sm:text-[26px] font-extrabold tracking-[0.04em] text-ink leading-none">
+              VOXREP
+            </h1>
+            <a
+              href="https://my-website-profiles.vercel.app"
+              target="_blank"
+              rel="noreferrer"
+              className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-line text-[10px] font-mono font-bold uppercase tracking-wider text-muted hover:text-ink hover:bg-surface-2 transition"
+              title="Return to Studio Hub"
+            >
+              <ArrowLeft className="w-2.5 h-2.5" />
+              Hub
+            </a>
+          </div>
           <span className="text-[11px] font-mono font-semibold tracking-[0.18em] text-muted uppercase mt-0.5 block">
             VOICE &amp; PACER STUDIO
           </span>
