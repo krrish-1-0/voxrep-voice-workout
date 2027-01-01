@@ -176,3 +176,36 @@ button, [role="button"] { min-height: 48px; touch-action: manipulation; -webkit-
 button:active, [role="button"]:active { transform: scale(0.96); }
 :focus-visible { outline: 2px solid var(--hex-active, #d4ff32); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .animate-rep-pop, button, [role="button"] { animation: none !important; transition: none !important; } }
+
+/* === VOXREP 2026 Athletic Telemetry UI/UX Upgrade === */
+:root {
+  scroll-padding-top: 4.5rem;
+  scroll-padding-bottom: max(5rem, env(safe-area-inset-bottom, 16px));
+}
+html, body, #root {
+  min-height: 100dvh;
+}
+/* Prevent accidental text selection during intense mid-set gym taps */
+button, [role="button"] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* Zero-jitter athletic telemetry readouts (reps, rest countdown, cadence) */
+[role="timer"], time, .tabular-nums {
+  font-variant-numeric: tabular-nums lining-nums slashed-zero;
+}
+/* Safe-area bottom padding for mobile thumb-zone workout controls */
+.fixed.bottom-0, [class*="bottom-0"] {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+}
+@media (prefers-contrast: more) {
+  button, [role="button"], input {
+    border-width: 2px !important;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  [class*="backdrop-blur"] {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
