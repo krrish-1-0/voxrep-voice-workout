@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://voxrep-voice-workout.vercel.app/sitemap.xml

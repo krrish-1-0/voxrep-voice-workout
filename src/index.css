@@ -209,3 +209,27 @@ button, [role="button"] {
     backdrop-filter: none !important;
   }
 }
+
+/* === 2027 Studio Redesign: Carbon Athletic Telemetry & Kinetic Volt-Cyan === */
+:root, html.dark {
+  --rgb-canvas: 10 13 18;
+  --rgb-surface: 18 23 32;
+  --rgb-surface-2: 26 33 46;
+  --rgb-surface-3: 36 45 62;
+  --rgb-line: 43 53 72;
+  --rgb-ink: 248 250 252;
+  --rgb-muted: 168 179 196;
+  --rgb-active: 200 255 46;
+  --rgb-amber: 56 189 248;
+  --hex-active: #c8ff2e;
+  --hex-amber: #38bdf8;
+}
+html.light {
+  --rgb-canvas: 244 246 248;
+  --rgb-surface: 255 255 255;
+  --rgb-active: 4 120 87;
+  --rgb-amber: 194 65 12;
+  --hex-active: #047857;
+  --hex-amber: #c2410c;
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
